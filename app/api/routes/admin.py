@@ -51,6 +51,7 @@ def list_configs(
 def update_config(
     key: str,
     body: ConfigUpdate,
+    db: Session = Depends(get_db),
     store: ConfigStore = Depends(get_config_store),
     admin: User = Depends(require_admin),
 ):
@@ -64,6 +65,7 @@ def update_config(
 @router.put("/config")
 def update_config_batch(
     body: ConfigBatchUpdate,
+    db: Session = Depends(get_db),
     store: ConfigStore = Depends(get_config_store),
     admin: User = Depends(require_admin),
 ):
