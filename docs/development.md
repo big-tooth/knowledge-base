@@ -166,7 +166,7 @@ pytest -k clause       # 按名称过滤
 
 配置位于 `pyproject.toml`：`testpaths = ["tests"]`，`asyncio_mode = "auto"`。
 
-### 5.2 测试清单（103 个）
+### 5.2 测试清单（114 个）
 
 | 文件 | 数量 | 覆盖内容 |
 |------|------|----------|
@@ -195,6 +195,8 @@ pytest -k clause       # 按名称过滤
 | test_clause_heading.py | 2 | 条款号提取：Markdown 标题形式、普通条款行 |
 | test_audit.py | 3 | 审计：记录落库、异常不影响业务、列表过滤 |
 | test_parse_quality.py | 4 | 解析质检：页眉残留、条款缺口、标准号一致性、指标统计 |
+| test_rerank.py | 6 | 精排：Cohere/TEI 响应解析、未配置禁用、连接测试、失败兜底、精排重排 |
+| test_lifecycle.py | 5 | 生命周期：送审、直发、跳过非发布、通过发布、驳回留痕 |
 
 ### 5.3 测试原则
 

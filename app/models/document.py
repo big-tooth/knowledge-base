@@ -55,6 +55,13 @@ class Document(Base):
     ops_mask: Mapped[dict | None] = mapped_column(
         JSON, nullable=True, comment="操作权限覆盖 {preview,query,download,edit}"
     )
+    review_state: Mapped[str | None] = mapped_column(
+        String(20), nullable=True, comment="审核状态: pending/approved/rejected"
+    )
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True, comment="审核意见")
+    next_review_at: Mapped[str | None] = mapped_column(
+        String(32), nullable=True, comment="下次复核日期 YYYY-MM-DD"
+    )
     permission_tags: Mapped[dict | None] = mapped_column(JSON, default=dict, comment="权限标签")
     metadata_: Mapped[dict | None] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -325,6 +325,8 @@ function renderDocTable() {
         <td>
           ${statusBadgeHtml(doc.status, doc.parse_error)}
           ${versionBadgeHtml(doc.version_state)}
+          ${doc.review_state === "pending" ? `<span class="status-badge status-review" title="审核状态">待审核</span>` : ""}
+          ${doc.review_state === "rejected" ? `<span class="status-badge status-failed" title="审核意见：${esc(doc.review_note || "")}">已驳回</span>` : ""}
           ${
             doc.quality_score !== null && doc.quality_score !== undefined
               ? `<span class="status-badge ${doc.quality_passed ? "status-published" : "status-failed"}" title="质检评分">质检 ${doc.quality_score}</span>`
@@ -344,7 +346,13 @@ function renderDocTable() {
                       ? `<button class="btn btn-outline btn-sm" data-restore-doc="${doc.id}">恢复</button>`
                       : `<button class="btn btn-outline btn-sm" data-obsolete-doc="${doc.id}">作废</button>`
                   }
-                  <button class="btn btn-outline btn-sm" data-check-doc="${doc.id}">质检</button>`
+                  <button class="btn btn-outline btn-sm" data-check-doc="${doc.id}">质检</button>
+                  ${
+                    doc.review_state === "pending" || doc.review_state === "rejected"
+                      ? `<button class="btn btn-outline btn-sm" data-approve-doc="${doc.id}">通过</button>
+                         <button class="btn btn-outline btn-sm" data-reject-doc="${doc.id}">驳回</button>`
+                      : ""
+                  }`
                 : ""
             }
             <button class="btn btn-danger-ghost btn-sm" data-del-doc="${doc.id}">删除</button>
@@ -393,6 +401,20 @@ async function setDocumentVersionState(id, action) {
     await loadDocuments();
   } catch (err) {
     toast(`${label}失败：` + err.message, "error");
+  }
+}
+
+async function setReviewState(id, action) {
+  const isReject = action === "reject";
+  const note = isReject ? prompt("驳回意见（可空）：") : null;
+  if (isReject && note === null) return;
+  try {
+    const url = "/documents/" + id + "/" + action + (isReject ? "?note=" + encodeURIComponent(note || "") : "");
+    await apiFetch(url, { method: "POST" });
+    toast(isReject ? "已驳回" : "已审核通过并发布", "success");
+    await loadDocuments();
+  } catch (err) {
+    toast("审核失败：" + err.message, "error");
   }
 }
 
@@ -1050,6 +1072,16 @@ function bindSidebarDocs() {
 
 function bindDocTable() {
   $("#doc-table-body").addEventListener("click", (e) => {
+    const approve = e.target.closest("[data-approve-doc]");
+    if (approve) {
+      setReviewState(Number(approve.dataset.approveDoc), "approve");
+      return;
+    }
+    const reject = e.target.closest("[data-reject-doc]");
+    if (reject) {
+      setReviewState(Number(reject.dataset.rejectDoc), "reject");
+      return;
+    }
     const check = e.target.closest("[data-check-doc]");
     if (check) {
       runQualityCheck(Number(check.dataset.checkDoc));

@@ -1,4 +1,5 @@
 """RAG 检索服务：向量召回、混合重排与引用式问答"""
+import logging
 import re
 
 from sqlalchemy.orm import Session
@@ -7,6 +8,8 @@ from app.config import Settings
 from app.services.embedding import EmbeddingService
 from app.services.llm import LLMService
 from app.services.vector_store import VectorStore
+
+logger = logging.getLogger(__name__)
 
 _CJK_RUN = re.compile(r"[\u4e00-\u9fff]+")
 _WORD = re.compile(r"[A-Za-z0-9][A-Za-z0-9\-\.]*")
@@ -35,6 +38,7 @@ class RetrievalService:
 
     def __init__(self, db_session: Session, settings: Settings | None = None) -> None:
         self.db_session = db_session
+        self._settings = settings
         self.embedding_service = EmbeddingService(settings=settings)
         self.vector_store = VectorStore(db_session, settings=settings)
         self.llm_service = LLMService(settings=settings)
@@ -69,7 +73,33 @@ class RetrievalService:
                 vector_score * _VECTOR_WEIGHT + overlap * _KEYWORD_WEIGHT
             )
         results.sort(key=lambda item: item["rerank_score"], reverse=True)
-        return results
+
+        # API 精排（BGE-Rerank 等）；未配置或失败时保持权重排序兜底
+        reranked = self._try_rerank(question, results)
+        if reranked is not None:
+            results = reranked
+        return results[:top_k]
+
+    def _try_rerank(self, question: str, results: list[dict]) -> list[dict] | None:
+        """调用 Rerank API 精排；不可用/失败返回 None（兜底权重排序）"""
+        try:
+            from app.services.rerank import RerankService
+
+            reranker = RerankService(settings=self._settings)
+            if not reranker.enabled or not results:
+                return None
+            documents = [item.get("content") or "" for item in results]
+            order = reranker.rerank(question, documents, top_n=len(results))
+            reranked = []
+            for index, score in order:
+                if 0 <= index < len(results):
+                    item = dict(results[index])
+                    item["rerank_score"] = score
+                    reranked.append(item)
+            return reranked or None
+        except Exception as exc:
+            logger.warning("Rerank API 精排失败，使用权重兜底: %s", exc)
+            return None
 
     def answer_question(
         self,

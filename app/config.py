@@ -58,6 +58,15 @@ class Settings(BaseSettings):
     mineru_ocr_mode: str = "auto"  # auto | txt | ocr
     mineru_timeout: int = 600  # 解析任务轮询预算（秒）
 
+    # Rerank 重排 API（Cohere 兼容 /rerank 契约；空地址则使用权重兜底）
+    rerank_api_base: str = ""
+    rerank_api_key: str = ""
+    rerank_model: str = ""
+
+    # 文档生命周期（审核发布流程）
+    review_required: bool = False  # true 时新文档需人工审核后才发布
+    review_cycle_days: int = 365  # 复核周期（天）
+
     # 检索
     retrieval_top_k: int = 10
     rerank_top_k: int = 5

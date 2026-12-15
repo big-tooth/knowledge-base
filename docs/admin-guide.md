@@ -73,6 +73,11 @@ UPDATE users SET role = 'admin' WHERE username = '你的用户名';
 
 检索排序公式：**综合得分 = 向量相似度 × 0.7 + 关键词重叠率 × 0.3**，权重为代码内置常量，暂不可配置。
 
+### 3.5c Rerank 精排与生命周期
+
+- **Rerank**（rerank 分组）：填 `rerank_api_base`（Cohere 兼容 `/rerank`，如 SiliconFlow/Xinference/自部署 bge-rerank）+ Key + 模型名，问答召回后做二次精排；留空自动用权重兜底，可点「测试连接」验证
+- **生命周期**（lifecycle 分组）：`review_required=true` 时新文档解析后进入「待审核」，管理员在文档列表「通过/驳回」后发布；`review_cycle_days` 设定复核周期，到期文档可通过 `GET /api/admin/review-due` 提醒复核
+
 ### 3.6 MinerU OCR 配置（5 项）
 
 MinerU 解析器支持**远程 API 模式**（推荐，无需在本服务器部署模型）与本地 SDK/CLI 模式：配置了 `mineru_api_base` 时走远程 API，否则尝试本地 SDK，二者均不可用自动降级 PyMuPDF。API 模式基于 MinerU `/v1/tasks` 统一契约，官方 SaaS 云服务与自部署 `mineru-kit api-server` 通用。

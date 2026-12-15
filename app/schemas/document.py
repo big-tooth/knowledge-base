@@ -27,6 +27,9 @@ class DocumentOut(BaseModel):
     doc_domain: str = "iso"
     ops_mask: dict | None = None
     can_download: bool = True
+    review_state: str | None = None
+    review_note: str | None = None
+    next_review_at: str | None = None
     created_at: datetime
     updated_at: datetime
 

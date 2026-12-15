@@ -86,8 +86,8 @@ def test_connection(
     实测内容包括 API 地址、API Key 与模型名；Embedding 还会校验向量维度。
     """
     provider = (body.provider or "").strip().lower()
-    if provider not in ("llm", "embedding", "mineru"):
-        raise HTTPException(status_code=422, detail="provider 仅支持 llm / embedding / mineru")
+    if provider not in ("llm", "embedding", "mineru", "rerank"):
+        raise HTTPException(status_code=422, detail="provider 仅支持 llm / embedding / mineru / rerank")
 
     try:
         settings = store.get_settings(overrides=body.values)
@@ -102,10 +102,14 @@ def test_connection(
         from app.services.embedding import EmbeddingService
 
         result = EmbeddingService(settings=settings).test_connection()
-    else:
+    elif provider == "mineru":
         from app.services.mineru_api import MinerUApiService
 
         result = MinerUApiService(settings=settings).test_connection()
+    else:
+        from app.services.rerank import RerankService
+
+        result = RerankService(settings=settings).test_connection()
 
     return ConnectionTestResult(provider=provider, **result)
 
@@ -114,6 +118,17 @@ def test_connection(
 def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     users = db.query(User).order_by(User.id).all()
     return [UserOut.model_validate(u) for u in users]
+
+
+@router.get("/review-due")
+def list_review_due(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """已到复核日期的文档 ID 列表（定期复核提醒）"""
+    from app.services.lifecycle import review_due_ids
+
+    return {"document_ids": review_due_ids(db)}
 
 
 @router.get("/audit-logs")

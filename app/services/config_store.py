@@ -26,6 +26,11 @@ DEFAULT_CONFIGS: list[dict] = [
     {"key": "mineru_tier", "value": "standard", "category": "mineru", "description": "解析档位: flash / basic / standard / advanced"},
     {"key": "mineru_ocr_mode", "value": "auto", "category": "mineru", "description": "OCR 模式: auto / txt / ocr（扫描件选 ocr）"},
     {"key": "mineru_timeout", "value": "600", "category": "mineru", "description": "解析任务超时（秒）"},
+    {"key": "rerank_api_base", "value": "", "category": "rerank", "description": "Rerank API 地址（Cohere 兼容 /rerank），留空使用权重兜底"},
+    {"key": "rerank_api_key", "value": "", "category": "rerank", "description": "Rerank API Key", "is_secret": True},
+    {"key": "rerank_model", "value": "", "category": "rerank", "description": "Rerank 模型名，如 bge-reranker-v2-m3"},
+    {"key": "review_required", "value": "false", "category": "lifecycle", "description": "新文档需人工审核后发布（true/false）"},
+    {"key": "review_cycle_days", "value": "365", "category": "lifecycle", "description": "文档复核周期（天）"},
 ]
 
 _DEFAULT_META = {item["key"]: item for item in DEFAULT_CONFIGS}

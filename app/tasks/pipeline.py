@@ -110,6 +110,13 @@ def process_document(self, document_id: int) -> dict:
 
             generate_for_document(db, document_id, settings=settings)
 
+        # 生命周期：按配置直发或送审，并设定复核日期
+        from app.services.lifecycle import apply_review_policy
+
+        doc = db.query(Document).filter(Document.id == document_id).first()
+        if doc is not None:
+            apply_review_policy(db, doc, settings)
+
         logger.info("Document %s processed: %d chunks", document_id, len(chunks))
         return {
             "status": "success",

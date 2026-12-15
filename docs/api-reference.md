@@ -1,6 +1,6 @@
 # API 参考手册
 
-本文档覆盖系统全部 27 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
+本文档覆盖系统全部 30 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
 
 - **在线交互文档**：启动服务后访问 `http://localhost:8000/docs`（Swagger UI）
 - **数据格式**：请求与响应均为 JSON（上传接口除外，使用 multipart/form-data）
@@ -36,6 +36,9 @@
 | 24 | GET | /api/admin/users | admin token | 用户列表 |
 | 25 | PUT | /api/admin/users/{id} | admin token | 维护用户组织字段与访问范围 |
 | 26 | GET | /api/admin/audit-logs | admin token | 审计日志查询 |
+| 27 | POST | /api/documents/{id}/approve | admin token | 审核通过发布 |
+| 28 | POST | /api/documents/{id}/reject | admin token | 审核驳回 |
+| 29 | GET | /api/admin/review-due | admin token | 复核到期文档 |
 | 26 | GET | /api/health | 无需 token | 健康检查 |
 
 ---

@@ -262,4 +262,9 @@ def searchable_document_ids(db: Session, user) -> list[int]:
     failed = quality_failed_ids(db)
     if allowed is None:
         allowed = [row.id for row in db.query(Document.id).all()]
-    return [i for i in allowed if i not in failed]
+    blocked = {
+        row.id
+        for row in db.query(Document.id, Document.review_state).all()
+        if row.review_state in ("pending", "rejected")
+    }
+    return [i for i in allowed if i not in failed and i not in blocked]

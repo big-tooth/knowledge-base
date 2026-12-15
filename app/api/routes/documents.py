@@ -43,6 +43,9 @@ def _doc_to_out(doc: Document, report=None) -> DocumentOut:
         can_download=effective_ops(doc).get("download", True),
         quality_score=report.score if report is not None else None,
         quality_passed=report.passed if report is not None else None,
+        review_state=doc.review_state,
+        review_note=doc.review_note,
+        next_review_at=doc.next_review_at,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
     )
@@ -260,6 +263,45 @@ def get_document_file(
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{filename}"
         },
     )
+
+
+@router.post("/{doc_id}/approve", response_model=DocumentOut)
+def approve_document_review(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """审核通过：文档发布并设定下次复核日期"""
+    from app.services.lifecycle import approve_document
+
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    if doc.status == DocumentStatus.FAILED:
+        raise HTTPException(status_code=400, detail="解析失败的文档无法发布")
+    approve_document(db, doc)
+    audit_record(db, admin.username, "approve", "document", doc_id)
+    db.refresh(doc)
+    return _doc_to_out(doc, latest_report(db, doc.id))
+
+
+@router.post("/{doc_id}/reject", response_model=DocumentOut)
+def reject_document_review(
+    doc_id: int,
+    note: str = "",
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """审核驳回：退回待修正并记录审核意见"""
+    from app.services.lifecycle import reject_document
+
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    reject_document(db, doc, note)
+    audit_record(db, admin.username, "reject", "document", doc_id, {"note": note[:200]})
+    db.refresh(doc)
+    return _doc_to_out(doc, latest_report(db, doc.id))
 
 
 @router.post("/{doc_id}/obsolete", response_model=DocumentOut)
