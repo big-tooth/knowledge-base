@@ -41,6 +41,73 @@ WARNING_DEDUCTION = 10
 _MIN_TOKENS_ERROR = 100
 _MIN_TOKENS_WARN = 500
 
+# ---- 解析质量校验规则（模块 1.1） ----
+
+_PAGE_NUM_LINE_RE = re.compile(r"^\s*[-–—]?\s*(?:page\s+)?\d{1,4}\s*[-–—]?\s*$", re.IGNORECASE)
+_TABLE_SEP_RE = re.compile(r"^\s*\|[\s\-:|]+\|\s*$")
+
+
+def _clause_tuples(chunks: list) -> list[tuple]:
+    values = set()
+    for c in chunks:
+        raw = (getattr(c, "clause_no", None) or "").strip()
+        parts = tuple(int(x) for x in raw.split(".") if x.isdigit())
+        if parts:
+            values.add(parts)
+    return sorted(values)
+
+
+def parse_quality_issues(doc, chunks: list) -> tuple[list[dict], dict]:
+    """解析质量校验：页眉页脚残留、条款完整性、标准号一致性 + 指标统计"""
+    issues: list[dict] = []
+
+    def add(code: str, level: str, message: str) -> None:
+        issues.append({"code": code, "level": level, "message": message})
+
+    texts = [(getattr(c, "content", "") or "") for c in chunks]
+
+    # 1. 页眉页脚残留：页码行 + 跨块重复短行
+    page_lines = sum(
+        1 for text in texts for line in text.splitlines() if _PAGE_NUM_LINE_RE.match(line)
+    )
+    short_counter: dict[str, int] = {}
+    for text in texts:
+        for line in set(l.strip() for l in text.splitlines()):
+            if 0 < len(line) < 40:
+                short_counter[line] = short_counter.get(line, 0) + 1
+    repeated = sum(1 for n in short_counter.values() if n >= 5)
+    residue = page_lines + repeated
+    if residue > 2:
+        add("W006", "warning", f"疑似页眉页脚残留（页码行 {page_lines} 处 / 跨块重复短行 {repeated} 条）")
+
+    # 2. 条款完整性：同层级编号连续性
+    clauses = _clause_tuples(chunks)
+    missing: list[str] = []
+    by_prefix: dict[tuple, list[int]] = {}
+    for parts in clauses:
+        if len(parts) >= 2:
+            by_prefix.setdefault(parts[:-1], []).append(parts[-1])
+    for prefix, children in by_prefix.items():
+        children = sorted(set(children))
+        for expect in range(children[0], children[-1] + 1):
+            if expect not in children:
+                missing.append(".".join(str(x) for x in (*prefix, expect)))
+    if missing:
+        add("W007", "warning", f"条款编号不连续，疑似解析缺失：{', '.join(missing[:5])}")
+
+    # 3. 标准号一致性：正文应出现标准号（识别准确率校验）
+    standard_no = (getattr(doc, "standard_no", None) or "").strip()
+    joined = "".join(texts)
+    if chunks and standard_no and normalize_standard_no(standard_no) not in normalize_standard_no(joined):
+        add("W008", "warning", f"标准号「{standard_no}」未在正文出现，识别准确率存疑")
+
+    metrics = {
+        "tables": sum(1 for text in texts for line in text.splitlines() if _TABLE_SEP_RE.match(line)),
+        "clause_count": len(clauses),
+        "header_residue_lines": residue,
+    }
+    return issues, metrics
+
 
 def classify_document(title: str, standard_no: str, content: str) -> tuple[str, list[str]]:
     """规则式自动分类：标准号前缀定分类域，关键词定主题标签"""
@@ -97,6 +164,10 @@ def evaluate_document(doc, chunks: list, other_docs: list) -> dict:
     if getattr(doc, "version_state", None) == "historical":
         add("W005", "warning", "该版本已有更新版本替代，属于历史版本")
 
+    # 6-8. 解析质量校验（页眉残留/条款完整性/标准号一致性）
+    parse_issues, metrics = parse_quality_issues(doc, chunks)
+    issues.extend(parse_issues)
+
     # 评分
     score = 100
     for item in issues:
@@ -113,6 +184,7 @@ def evaluate_document(doc, chunks: list, other_docs: list) -> dict:
         "issues": issues,
         "category": category,
         "topic_tags": topic_tags,
+        "metrics": metrics,
     }
 
 
@@ -137,6 +209,7 @@ def run_quality_check(db: Session, document_id: int) -> dict | None:
     meta = dict(doc.metadata_ or {})
     meta["quality_category"] = result["category"]
     meta["topic_tags"] = result["topic_tags"]
+    meta["parse_metrics"] = result.get("metrics")
     doc.metadata_ = meta
 
     if not result["passed"] and doc.status == DocumentStatus.PUBLISHED:

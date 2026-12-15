@@ -13,10 +13,10 @@ from app.models import Document
 
 
 def normalize_standard_no(standard_no: str | None) -> str:
-    """标准号归一化：去空白转大写并剥离尾部年份（GB 26640-2011 → GB26640）"""
+    """标准号归一化：剥离尾部年份，去空白与斜杠转大写（GB/T 12220 ≈ GB T 12220）"""
     text = (standard_no or "").strip().upper()
     text = re.sub(r"[-_]\d{4}\s*$", "", text)  # 仅剥离连字符后的年份，保护 GB 26640/ISO 9001 等编号
-    return re.sub(r"\s+", "", text)
+    return re.sub(r"[\s/]+", "", text)
 
 
 def doc_version(doc) -> str:

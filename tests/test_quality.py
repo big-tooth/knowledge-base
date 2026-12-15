@@ -15,7 +15,7 @@ def _doc(**kw):
     return SimpleNamespace(**base)
 
 
-def _chunks(n=3, tokens=800, content="阀门 阀体 噪声 测量 试验方法"):
+def _chunks(n=3, tokens=800, content="GB 26640-2011 阀门 阀体 噪声 测量 试验方法"):
     return [SimpleNamespace(token_count=tokens, content=content) for _ in range(n)]
 
 

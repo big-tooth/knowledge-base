@@ -21,6 +21,7 @@ def _db_with(rows):
 def test_normalize_standard_no():
     assert normalize_standard_no(" gb  26640 ") == "GB26640"
     assert normalize_standard_no("GB 26640-2011") == "GB26640"
+    assert normalize_standard_no("GB/T 12220-2015") == normalize_standard_no("GB T 12220")
     assert normalize_standard_no(None) == ""
 
 
