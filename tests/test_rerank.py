@@ -93,3 +93,26 @@ def test_retrieval_uses_rerank_order():
 
     assert results[0]["content"] == "a"
     assert results[0]["rerank_score"] == 0.99
+
+
+def test_retrieval_uses_configured_weights_and_pool():
+    from app.services.retrieval import RetrievalService
+
+    settings = Settings(
+        rerank_api_base="", vector_weight=1.0, keyword_weight=0.0, rerank_top_k=10
+    )
+    svc = RetrievalService(MagicMock(), settings=settings)
+    svc.embedding_service = MagicMock()
+    svc.embedding_service.embed_text.return_value = [0.1]
+    svc.vector_store = MagicMock()
+    svc.vector_store.search.return_value = [
+        {"content": "a", "score": 0.5},
+        {"content": "b", "score": 0.9},
+    ]
+
+    results = svc.retrieve("完全不同内容", top_k=2)
+
+    # 候选池取 rerank_top_k=10
+    assert svc.vector_store.search.call_args.kwargs["top_k"] == 10
+    # 纯向量权重排序（关键词权重 0）
+    assert results[0]["content"] == "b"

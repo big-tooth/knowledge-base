@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     # 检索
     retrieval_top_k: int = 10
     rerank_top_k: int = 5
+    vector_weight: float = 0.7    # 兜底排序：向量相似度权重
+    keyword_weight: float = 0.3   # 兜底排序：关键词重叠权重
 
     # 认证
     jwt_secret: str = "change-me-in-production"

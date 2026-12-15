@@ -57,21 +57,23 @@ class RetrievalService:
         关键词重叠率 * 0.3）降序排序，综合得分写入 rerank_score 字段。
         """
         query_embedding = self.embedding_service.embed_text(question)
+        # 精排候选池：按 rerank_top_k 扩大召回供精排挑选，最终仍返回 top_k
+        pool = max(top_k, int(getattr(self._settings, "rerank_top_k", 0) or 0))
         results = self.vector_store.search(
             query_embedding=query_embedding,
-            top_k=top_k,
+            top_k=pool,
             standard_filter=standard_filter,
             document_ids=document_ids,
             **search_filters,
         )
+        vector_weight = float(getattr(self._settings, "vector_weight", _VECTOR_WEIGHT) or _VECTOR_WEIGHT)
+        keyword_weight = float(getattr(self._settings, "keyword_weight", _KEYWORD_WEIGHT) or _KEYWORD_WEIGHT)
         for item in results:
             vector_score = float(item.get("score", 0.0))
             overlap = self._keyword_overlap_rate(
                 question, item.get("content") or ""
             )
-            item["rerank_score"] = (
-                vector_score * _VECTOR_WEIGHT + overlap * _KEYWORD_WEIGHT
-            )
+            item["rerank_score"] = vector_score * vector_weight + overlap * keyword_weight
         results.sort(key=lambda item: item["rerank_score"], reverse=True)
 
         # API 精排（BGE-Rerank 等）；未配置或失败时保持权重排序兜底
