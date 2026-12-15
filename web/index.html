@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>通用知识库</title>
-  <link rel="stylesheet" href="style.css?v=20261215.17">
-  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.17">
+  <link rel="stylesheet" href="style.css?v=20261215.18">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.18">
 </head>
 <body>
   <div class="app">
@@ -54,6 +54,7 @@
           <button class="tab active" id="tab-upload" data-tab="upload" role="tab" aria-selected="true">文档上传</button>
         <button class="tab" id="tab-chat" data-tab="chat" role="tab" aria-selected="false">智能问答</button>
         <button class="tab" id="tab-cards" data-tab="cards" role="tab" aria-selected="false">知识卡片</button>
+        <button class="tab" id="tab-compare" data-tab="compare" role="tab" aria-selected="false">条款对比</button>
         </nav>
         <div class="topbar-meta" id="doc-count-label">0 份文档</div>
         <div class="topbar-auth" id="topbar-auth">
@@ -88,6 +89,14 @@
               <div class="field">
                 <label for="f-publish-date">发布日期</label>
                 <input type="date" id="f-publish-date" name="publish_date">
+              </div>
+              <div class="field">
+                <label for="f-domain">文档域</label>
+                <select id="f-domain" name="doc_domain"></select>
+              </div>
+              <div class="field">
+                <label for="f-category">二级分类</label>
+                <select id="f-category" name="category"><option value="">未分类</option></select>
               </div>
               <div class="field">
                 <label for="f-file">标准文件（PDF）<em>*</em></label>
@@ -211,6 +220,31 @@
         <div class="cards-grid" id="cards-grid"></div>
         <div class="empty-hint" id="cards-empty" hidden>暂无知识卡片</div>
       </section>
+
+      <section class="panel" id="panel-compare" role="tabpanel">
+        <div class="cards-toolbar">
+          <div>
+            <h3 class="cards-title">条款对比</h3>
+            <p class="cards-sub">同标准换版 / 跨标准条款差异分析，自动生成差异对照与核心变化总结</p>
+          </div>
+          <div class="cards-filters">
+            <select id="cmp-doc-a" aria-label="文档A"></select>
+            <select id="cmp-doc-b" aria-label="文档B"></select>
+            <input id="cmp-prefix" type="text" placeholder="章节前缀，如 3" style="width:120px">
+            <button class="btn btn-primary btn-sm" id="cmp-run-btn" type="button">开始对比</button>
+          </div>
+        </div>
+        <div id="cmp-summary" class="compare-summary" hidden></div>
+        <div class="card" id="cmp-result-card" hidden>
+          <div class="table-wrap">
+            <table class="doc-table" id="cmp-table">
+              <thead><tr><th>条款号</th><th>变化</th><th>文档 A</th><th>文档 B</th><th>相似度</th></tr></thead>
+              <tbody id="cmp-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="empty-hint" id="cmp-empty">选择两个文档后点「开始对比」</div>
+      </section>
     </main>
   </div>
 
@@ -229,10 +263,10 @@
     </div>
   </div>
 
-  <script src="vendor/marked.min.js?v=20261215.17"></script>
-  <script src="vendor/purify.min.js?v=20261215.17"></script>
-  <script src="vendor/katex/katex.min.js?v=20261215.17"></script>
-  <script src="vendor/katex/auto-render.min.js?v=20261215.17"></script>
-  <script src="app.js?v=20261215.17"></script>
+  <script src="vendor/marked.min.js?v=20261215.18"></script>
+  <script src="vendor/purify.min.js?v=20261215.18"></script>
+  <script src="vendor/katex/katex.min.js?v=20261215.18"></script>
+  <script src="vendor/katex/auto-render.min.js?v=20261215.18"></script>
+  <script src="app.js?v=20261215.18"></script>
 </body>
 </html>

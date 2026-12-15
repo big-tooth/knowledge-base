@@ -33,6 +33,22 @@ DEFAULT_CONFIGS: list[dict] = [
     {"key": "rerank_model", "value": "", "category": "rerank", "description": "Rerank 模型名，如 bge-reranker-v2-m3"},
     {"key": "review_required", "value": "false", "category": "lifecycle", "description": "新文档需人工审核后发布（true/false）"},
     {"key": "review_cycle_days", "value": "365", "category": "lifecycle", "description": "文档复核周期（天）"},
+    {"key": "sensitive_words", "value": "", "category": "security", "description": "敏感词库（逗号或换行分隔）"},
+    {"key": "sensitive_action", "value": "mask", "category": "security", "description": "敏感词策略: mask 脱敏 / block 拦截 / warn 仅提示"},
+    {"key": "watermark_enabled", "value": "true", "category": "security", "description": "预览水印开关"},
+    {"key": "watermark_template", "value": "{username} · {employee_no} · {now}", "category": "security", "description": "水印模板（{username}/{employee_no}/{department}/{now}）"},
+    {"key": "watermark_opacity", "value": "0.12", "category": "security", "description": "水印透明度 0-1"},
+    {"key": "watermark_angle", "value": "-22", "category": "security", "description": "水印旋转角度"},
+    {"key": "copy_protect", "value": "true", "category": "security", "description": "预览区禁用复制与右键"},
+    {"key": "doc_domains", "value": "", "category": "domains", "description": "文档域定义 JSON（名称/默认权限/二级分类），留空用内置三域"},
+    {"key": "oa_enabled", "value": "false", "category": "integration", "description": "泛微 OA 集成开关"},
+    {"key": "oa_api_base", "value": "", "category": "integration", "description": "泛微 OA API 地址"},
+    {"key": "oa_app_id", "value": "", "category": "integration", "description": "泛微集成应用 AppID"},
+    {"key": "oa_app_secret", "value": "", "category": "integration", "description": "泛微 AppSecret", "is_secret": True},
+    {"key": "dingtalk_enabled", "value": "false", "category": "integration", "description": "钉钉集成开关"},
+    {"key": "dingtalk_app_key", "value": "", "category": "integration", "description": "钉钉应用 AppKey"},
+    {"key": "dingtalk_app_secret", "value": "", "category": "integration", "description": "钉钉 AppSecret", "is_secret": True},
+    {"key": "dingtalk_agent_id", "value": "", "category": "integration", "description": "钉钉应用 AgentId"},
 ]
 
 _DEFAULT_META = {item["key"]: item for item in DEFAULT_CONFIGS}

@@ -25,6 +25,7 @@ class DocumentOut(BaseModel):
     quality_score: int | None = None
     quality_passed: bool | None = None
     doc_domain: str = "iso"
+    category: str | None = None
     ops_mask: dict | None = None
     can_download: bool = True
     review_state: str | None = None

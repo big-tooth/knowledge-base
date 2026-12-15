@@ -59,6 +59,7 @@ class Document(Base):
         String(20), nullable=True, comment="审核状态: pending/approved/rejected"
     )
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True, comment="审核意见")
+    category: Mapped[str | None] = mapped_column(String(128), nullable=True, comment="二级分类")
     next_review_at: Mapped[str | None] = mapped_column(
         String(32), nullable=True, comment="下次复核日期 YYYY-MM-DD"
     )

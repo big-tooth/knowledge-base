@@ -59,6 +59,7 @@ def _ensure_user_permission_column():
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS review_state VARCHAR(20)",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS review_note TEXT",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS next_review_at VARCHAR(32)",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS category VARCHAR(128)",
             ):
                 conn.execute(text(ddl))
             conn.commit()

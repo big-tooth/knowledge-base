@@ -156,6 +156,15 @@ UPDATE users SET permission_tags = '["valve"]' WHERE username = '某用户';
 - **审核流程**：知识卡片页签中管理员可「发布 / 驳回」；普通用户只能看到已发布卡片
 - 手动重新生成：`POST /api/documents/{id}/generate-cards`（管理员）
 
+### 4.2 安全与集成配置（后台全量可配）
+
+| 分组 | 配置 | 说明 |
+|------|------|------|
+| security | sensitive_words / sensitive_action | 敏感词库（逗号/换行分隔）与策略：mask 脱敏 / block 拦截 / warn 仅提示；问答输出自动执行 |
+| security | watermark_* / copy_protect | 预览水印开关、模板（{username}/{employee_no}/{department}/{now}）、透明度、角度；预览区禁复制右键 |
+| domains | doc_domains | 文档域定义 JSON（名称/默认权限/二级分类），留空用内置三域 |
+| integration | oa_* / dingtalk_* | 泛微 OA 与钉钉连接配置（AppID/Secret 等），带「测试连接」；正式联调在集成批次 |
+
 ### 5.0a 高级检索
 
 问答页输入框点「筛选」展开检索条件，可组合使用：

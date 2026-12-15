@@ -39,6 +39,7 @@ def _doc_to_out(doc: Document, report=None) -> DocumentOut:
         version_state=doc.version_state or "current",
         superseded_by_id=doc.superseded_by_id,
         doc_domain=doc.doc_domain or "iso",
+        category=doc.category,
         ops_mask=doc.ops_mask,
         can_download=effective_ops(doc).get("download", True),
         quality_score=report.score if report is not None else None,
@@ -60,6 +61,7 @@ async def upload_document(
     publish_date: str = Form(""),
     permission_tags: str = Form("{}"),
     doc_domain: str = Form("iso"),
+    category: str = Form(""),
     ops_mask: str = Form(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
@@ -98,6 +100,7 @@ async def upload_document(
         status=DocumentStatus.UPLOADED,
         permission_tags=sorted(tags),
         doc_domain=(doc_domain or "iso").strip().lower(),
+        category=(category or "").strip() or None,
         ops_mask=parsed_ops,
     )
     db.add(doc)

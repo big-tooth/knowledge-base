@@ -67,6 +67,28 @@ class Settings(BaseSettings):
     review_required: bool = False  # true 时新文档需人工审核后才发布
     review_cycle_days: int = 365  # 复核周期（天）
 
+    # 安全（敏感内容与水印，均可后台配置）
+    sensitive_words: str = ""  # 逗号/换行分隔
+    sensitive_action: str = "mask"  # mask 脱敏 | block 拦截 | warn 仅提示
+    watermark_enabled: bool = True
+    watermark_template: str = "{username} · {employee_no} · {now}"
+    watermark_opacity: float = 0.12
+    watermark_angle: int = -22
+    copy_protect: bool = True  # 预览区禁用复制/右键
+
+    # OA / 钉钉集成连接（后台配置）
+    oa_enabled: bool = False
+    oa_api_base: str = ""
+    oa_app_id: str = ""
+    oa_app_secret: str = ""
+    dingtalk_enabled: bool = False
+    dingtalk_app_key: str = ""
+    dingtalk_app_secret: str = ""
+    dingtalk_agent_id: str = ""
+
+    # 多域分类（JSON：域定义与默认操作权限、二级分类）
+    doc_domains: str = ""
+
     # 检索
     retrieval_top_k: int = 10
     rerank_top_k: int = 5

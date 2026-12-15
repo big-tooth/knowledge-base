@@ -109,7 +109,7 @@ async function apiFetch(path, options) {
 /* ---------------- 状态定义 ---------------- */
 
 const CATEGORY_ORDER = ["LLM", "Embedding", "Parser", "Retrieval"];
-const TESTABLE_PROVIDERS = { llm: "LLM", embedding: "Embedding", mineru: "MinerU", rerank: "Rerank" };
+const TESTABLE_PROVIDERS = { llm: "LLM", embedding: "Embedding", mineru: "MinerU", rerank: "Rerank", oa: "泛微OA", dingtalk: "钉钉" };
 let configItems = [];
 
 /* ---------------- Tab 切换 ---------------- */

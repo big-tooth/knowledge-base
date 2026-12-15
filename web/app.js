@@ -460,6 +460,7 @@ async function openDocPreview(id, page) {
     }
     $("#preview-overlay").hidden = false;
     document.body.style.overflow = "hidden";
+    renderWatermark();
   } catch (err) {
     toast("预览失败：" + err.message, "error");
   }
@@ -505,7 +506,9 @@ function switchTab(name) {
   $("#panel-upload").classList.toggle("active", name === "upload");
   $("#panel-chat").classList.toggle("active", name === "chat");
   $("#panel-cards").classList.toggle("active", name === "cards");
+  $("#panel-compare").classList.toggle("active", name === "compare");
   if (name === "cards") loadCards();
+  if (name === "compare") fillCompareSelects();
   closeSidebar();
 }
 
@@ -574,6 +577,126 @@ async function setCardStatus(id, action) {
   } catch (err) {
     toast("操作失败：" + err.message, "error");
   }
+}
+
+
+/* ---------------- 应用配置（水印/防复制/文档域） ---------------- */
+
+let APP_SETTINGS = null;
+let ME = null;
+
+async function loadAppSettings() {
+  try {
+    APP_SETTINGS = await apiFetch("/settings");
+    ME = await apiFetch("/auth/me");
+  } catch (e) { APP_SETTINGS = APP_SETTINGS || {}; }
+  populateDomainSelects();
+  applyCopyProtect();
+}
+
+function populateDomainSelects() {
+  const domainSel = $("#f-domain");
+  const catSel = $("#f-category");
+  if (!domainSel) return;
+  const domains = (APP_SETTINGS && APP_SETTINGS.domains) || [];
+  domainSel.innerHTML = domains
+    .map((d) => '<option value="' + esc(d.key) + '">' + esc(d.name || d.key) + '</option>')
+    .join("") || '<option value="iso">ISO标准</option>';
+  const fillCats = () => {
+    const dom = domains.find((d) => d.key === domainSel.value);
+    const cats = (dom && dom.categories) || [];
+    catSel.innerHTML = '<option value="">未分类</option>' + cats
+      .map((c) => '<option value="' + esc(c) + '">' + esc(c) + '</option>')
+      .join("");
+  };
+  fillCats();
+  domainSel.addEventListener("change", fillCats);
+}
+
+function applyCopyProtect() {
+  const wm = (APP_SETTINGS && APP_SETTINGS.watermark) || {};
+  const panel = $(".preview-panel");
+  if (panel) panel.classList.toggle("copy-protect", !!wm.copy_protect);
+}
+
+function renderWatermark() {
+  const wm = (APP_SETTINGS && APP_SETTINGS.watermark) || {};
+  const panel = $(".preview-panel");
+  if (!panel) return;
+  const old = panel.querySelector(".watermark-layer");
+  if (old) old.remove();
+  if (!wm.enabled) return;
+  const now = new Date().toLocaleString();
+  const text = (wm.template || "{username}")
+    .replace(/\{username\}/g, (ME && ME.username) || "")
+    .replace(/\{employee_no\}/g, (ME && ME.employee_no) || "")
+    .replace(/\{department\}/g, (ME && ME.department) || "")
+    .replace(/\{now\}/g, now);
+  const layer = document.createElement("div");
+  layer.className = "watermark-layer";
+  layer.setAttribute("aria-hidden", "true");
+  const tile = '<span class="watermark-tile" style="opacity:' + (Number(wm.opacity) || 0.12) + ';transform:rotate(' + (Number(wm.angle) || -22) + 'deg)">' + esc(text) + '</span>';
+  layer.innerHTML = new Array(24).fill(tile).join("");
+  panel.appendChild(layer);
+}
+
+/* ---------------- 条款对比 ---------------- */
+
+const CMP_STATUS = { added: "新增", deleted: "删除", modified: "修改" };
+
+function fillCompareSelects() {
+  const opts = documents
+    .map((d) => '<option value="' + d.id + '">' + esc((d.standard_no || "") + " " + (d.version || "") + " · " + (d.title || "")) + '</option>')
+    .join("");
+  $("#cmp-doc-a").innerHTML = opts;
+  $("#cmp-doc-b").innerHTML = opts;
+  if (documents.length > 1) $("#cmp-doc-b").selectedIndex = 1;
+}
+
+async function runCompare() {
+  const a = Number($("#cmp-doc-a").value);
+  const b = Number($("#cmp-doc-b").value);
+  if (!a || !b || a === b) { toast("请选择两个不同文档", "error"); return; }
+  $("#cmp-run-btn").disabled = true;
+  toast("对比分析中…", "success");
+  try {
+    const body = { document_a: a, document_b: b };
+    const prefix = $("#cmp-prefix").value.trim();
+    if (prefix) body.clause_prefix = prefix;
+    const result = await apiFetch("/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    renderCompare(result);
+  } catch (err) {
+    toast("对比失败：" + err.message, "error");
+  } finally {
+    $("#cmp-run-btn").disabled = false;
+  }
+}
+
+function renderCompare(result) {
+  const stats = result.stats || {};
+  const summary = $("#cmp-summary");
+  summary.hidden = false;
+  summary.innerHTML = '<b>' + esc(result.document_a.standard_no) + ' → ' + esc(result.document_b.standard_no) + '</b>　' +
+    '新增 <b>' + (stats.added || 0) + '</b> · 删除 <b>' + (stats.deleted || 0) + '</b> · 修改 <b>' + (stats.modified || 0) + '</b> · 未变 ' + (stats.unchanged || 0) +
+    '<div class="compare-note">' + esc(result.summary || '') + '</div>';
+  const rows = result.rows || [];
+  $("#cmp-empty").hidden = rows.length > 0;
+  $("#cmp-result-card").hidden = rows.length === 0;
+  $("#cmp-table-body").innerHTML = rows
+    .map((r) => {
+      const cls = r.status === "added" ? "status-published" : r.status === "deleted" ? "status-failed" : "status-review";
+      return '<tr>' +
+        '<td><b>' + esc(r.clause_no) + '</b></td>' +
+        '<td><span class="status-badge ' + cls + '">' + (CMP_STATUS[r.status] || esc(r.status)) + '</span></td>' +
+        '<td class="cmp-content">' + esc(r.content_a || "—") + '</td>' +
+        '<td class="cmp-content">' + esc(r.content_b || "—") + '</td>' +
+        '<td>' + (r.similarity ?? "—") + '</td></tr>';
+    })
+    .join("");
 }
 
 function bindCitations() {
@@ -722,6 +845,10 @@ function bindUploadForm() {
     fd.append("standard_no", standardNo);
     fd.append("version", version);
     fd.append("publish_date", publishDate);
+    const domainSel = $("#f-domain");
+    const catSel = $("#f-category");
+    fd.append("doc_domain", domainSel ? domainSel.value : "iso");
+    fd.append("category", catSel ? catSel.value : "");
 
     const btn = $("#upload-btn");
     btn.disabled = true;
@@ -1171,6 +1298,9 @@ bindPreview();
 bindCards();
 bindSearchFilters();
   bindCitations();
+  loadAppSettings();
+  const cmpBtn = $("#cmp-run-btn");
+  if (cmpBtn) cmpBtn.addEventListener("click", runCompare);
   const logoutBtn = $("#logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", logout);
   renderSessions();

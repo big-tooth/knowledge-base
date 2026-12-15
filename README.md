@@ -18,6 +18,9 @@
 - **审计日志**：上传/预览/下载/问答/删除/权限/配置变更全链路留痕，管理端可追溯
 - **解析质检**：页眉页脚残留、条款完整性、标准号一致性校验 + 表格/条款指标统计
 - **引用跳转**：回答引用卡片一键跳转原文对应页码
+- **安全合规**：敏感词库（mask/block/warn 三策略）、预览水印（模板可配）与防复制——均可后台配置
+- **多域分类**：ISO/行政制度/部门规章域与二级分类后台可定义，域级默认权限
+- **条款对比**：跨文档条款差异分析（新增/删除/修改 + 核心变化总结）
 - **精排与生命周期**：Rerank API 二次精排（权重兜底）；文档审核发布流程（送审/通过/驳回/定期复核提醒）
 - **权限与角色**：JWT 认证，管理员 / 普通用户两级角色，首个注册用户自动成为管理员
 
@@ -166,7 +169,7 @@ celery -A app.tasks.celery_app worker --loglevel=info
 │   ├── api/                 # API 路由（deps + routes）
 │   └── tasks/               # Celery 异步任务（celery_app + pipeline）
 ├── web/                     # 前端界面（login/index/admin）
-├── tests/                   # 单元测试（114 个）
+├── tests/                   # 单元测试（125 个）
 ├── scripts/                 # PowerShell + BAT 部署脚本
 ├── docs/                    # 项目文档
 ├── docker-compose.yml       # Docker 服务编排
@@ -192,7 +195,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-共 71 个单元测试，覆盖 chunker、parser、storage、mineru api、image refs、vector dim、permissions、citation verify、query rewrite、doc file、schemas、api、admin。
+共 125 个单元测试，覆盖 chunker、parser、storage、mineru api、image refs、vector dim、permissions、quality、cards、versioning、lifecycle、rerank、security、domains、compare、audit、schemas、api、admin。
 
 ## MVP 范围（阶段 1）
 

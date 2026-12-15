@@ -60,10 +60,21 @@ def query(
     )
 
     from app.services.audit import record as audit_record
+    from app.services.config_store import ConfigStore
+    from app.services.security import apply_sensitive_policy, load_sensitive_words
+
+    app_settings = ConfigStore(db).get_settings()
+    policy = apply_sensitive_policy(
+        result.get("answer", ""),
+        load_sensitive_words(app_settings.sensitive_words),
+        app_settings.sensitive_action,
+    )
+    if policy["action_taken"] != "none":
+        result["answer"] = policy["output"]
 
     audit_record(
         db, user.username, "query", "conversation", conv.id,
-        {"question": request.question[:200]},
+        {"question": request.question[:200], "sensitive_hits": policy["hits"][:5]},
     )
 
     # 保存用户消息和助手回复

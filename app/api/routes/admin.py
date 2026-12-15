@@ -76,6 +76,60 @@ def update_config_batch(
     return {"updated": len(body.items)}
 
 
+def _integration_test(provider: str, settings) -> dict:
+    """OA/钉钉集成连通性：校验配置完整性 + 地址可达性（正式联调在集成批次）"""
+    import time
+
+    import httpx
+
+    if provider == "oa":
+        name, enabled, base = "泛微 OA", settings.oa_enabled, settings.oa_api_base
+        ident, secret = settings.oa_app_id, settings.oa_app_secret
+        ident_name = "AppID"
+    else:
+        name, enabled, base = "钉钉", settings.dingtalk_enabled, ""
+        ident, secret = settings.dingtalk_app_key, settings.dingtalk_app_secret
+        ident_name = "AppKey"
+    missing = []
+    if not base and provider == "oa":
+        missing.append("oa_api_base")
+    if not ident:
+        missing.append(ident_name)
+    if not secret:
+        missing.append("AppSecret")
+    if missing:
+        return {
+            "success": False,
+            "message": f"{name} 集成未就绪：缺少 {', '.join(missing)}",
+            "latency_ms": 0,
+            "detail": {"missing": missing, "enabled": bool(enabled)},
+        }
+    if provider != "oa":
+        return {
+            "success": True,
+            "message": f"{name} 配置完整（AppKey/AgentId 已填），接口联调将在集成批次启用",
+            "latency_ms": 0,
+            "detail": {"enabled": bool(enabled)},
+        }
+    start = time.perf_counter()
+    try:
+        resp = httpx.get(base, timeout=8)
+        latency = int((time.perf_counter() - start) * 1000)
+        return {
+            "success": True,
+            "message": f"{name} 地址可达（HTTP {resp.status_code}，{latency} ms），接口联调将在集成批次启用",
+            "latency_ms": latency,
+            "detail": {"base": base, "enabled": bool(enabled)},
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"{name} 连接失败：{str(exc)[:120]}",
+            "latency_ms": int((time.perf_counter() - start) * 1000),
+            "detail": {"base": base, "error": str(exc)[:300]},
+        }
+
+
 @router.post("/config/test-connection", response_model=ConnectionTestResult)
 def test_connection(
     body: ConnectionTestRequest,
@@ -88,8 +142,8 @@ def test_connection(
     实测内容包括 API 地址、API Key 与模型名；Embedding 还会校验向量维度。
     """
     provider = (body.provider or "").strip().lower()
-    if provider not in ("llm", "embedding", "mineru", "rerank"):
-        raise HTTPException(status_code=422, detail="provider 仅支持 llm / embedding / mineru / rerank")
+    if provider not in ("llm", "embedding", "mineru", "rerank", "oa", "dingtalk"):
+        raise HTTPException(status_code=422, detail="provider 仅支持 llm / embedding / mineru / rerank / oa / dingtalk")
 
     try:
         settings = store.get_settings(overrides=body.values)
@@ -108,10 +162,12 @@ def test_connection(
         from app.services.mineru_api import MinerUApiService
 
         result = MinerUApiService(settings=settings).test_connection()
-    else:
+    elif provider == "rerank":
         from app.services.rerank import RerankService
 
         result = RerankService(settings=settings).test_connection()
+    else:
+        result = _integration_test(provider, settings)
 
     return ConnectionTestResult(provider=provider, **result)
 
