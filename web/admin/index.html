@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理后台 · 通用知识库</title>
-  <link rel="stylesheet" href="../style.css?v=20261215.14">
-  <link rel="stylesheet" href="style.css?v=20261215.14">
+  <link rel="stylesheet" href="../style.css?v=20261215.15">
+  <link rel="stylesheet" href="style.css?v=20261215.15">
 </head>
 <body>
   <div class="admin-app">
@@ -34,6 +34,12 @@
             <path d="M11 4.2a2.2 2.2 0 0 1 0 4.3M12.2 13c0-1.6-.6-2.7-1.6-3.4"/>
           </svg>
           用户管理
+        </button>
+        <button class="admin-nav-item" type="button" data-panel="audits">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M3 2h10v12H3zM5.5 5h5M5.5 8h5M5.5 11h3"/>
+          </svg>
+          审计日志
         </button>
       </nav>
 
@@ -94,6 +100,53 @@
                 <tbody id="user-table-body"></tbody>
               </table>
               <div class="empty-hint" id="user-empty" hidden>暂无用户记录</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Tab 3：审计日志 -->
+        <section class="admin-panel" id="panel-audits">
+          <div class="admin-panel-head">
+            <div>
+              <h3>审计日志</h3>
+              <p class="card-sub">全链路操作留痕：上传/预览/下载/问答/权限/配置变更，支持合规追溯</p>
+            </div>
+            <div class="config-group-actions">
+              <select id="audit-action-filter" class="audit-filter" aria-label="操作筛选">
+                <option value="">全部操作</option>
+                <option value="login">登录</option>
+                <option value="upload">上传</option>
+                <option value="preview">预览</option>
+                <option value="download">下载</option>
+                <option value="delete">删除</option>
+                <option value="query">问答</option>
+                <option value="obsolete">作废</option>
+                <option value="restore">恢复</option>
+                <option value="quality_check">质检</option>
+                <option value="generate_cards">生成卡片</option>
+                <option value="permission_change">权限变更</option>
+                <option value="config_change">配置变更</option>
+              </select>
+              <button class="btn btn-outline btn-sm" type="button" id="audit-refresh-btn">刷新</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="table-wrap">
+              <table class="doc-table" id="audit-table">
+                <thead>
+                  <tr>
+                    <th>时间</th>
+                    <th>操作人</th>
+                    <th>操作</th>
+                    <th>资源</th>
+                    <th>详情</th>
+                    <th>IP</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-table-body"></tbody>
+              </table>
+              <div class="empty-hint" id="audit-empty" hidden>暂无审计记录</div>
             </div>
           </div>
         </section>

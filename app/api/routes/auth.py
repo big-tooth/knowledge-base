@@ -49,6 +49,9 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
 
     user.last_login = datetime.utcnow()
     db.commit()
+    from app.services.audit import record as audit_record
+
+    audit_record(db, user.username, "login", "user", user.id)
 
     return TokenResponse(
         access_token=auth_server.create_token(user.id, user.username, user.role.value),

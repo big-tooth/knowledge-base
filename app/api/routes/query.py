@@ -59,6 +59,13 @@ def query(
         },
     )
 
+    from app.services.audit import record as audit_record
+
+    audit_record(
+        db, user.username, "query", "conversation", conv.id,
+        {"question": request.question[:200]},
+    )
+
     # 保存用户消息和助手回复
     user_msg = Message(
         conversation_id=conv.id,

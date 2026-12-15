@@ -18,6 +18,7 @@ from app.services.permissions import (
     normalize_tags,
     visible_document_ids,
 )
+from app.services.audit import record as audit_record
 from app.services.quality import latest_report, latest_reports, run_quality_check
 from app.services.storage import StorageService
 from app.services.versioning import refresh_version_states
@@ -105,6 +106,11 @@ async def upload_document(
 
     process_document.delay(doc.id)
 
+    audit_record(
+        db, user.username, "upload", "document", doc.id,
+        {"title": title, "standard_no": standard_no},
+    )
+
     return DocumentUploadResponse(
         id=doc.id,
         status=doc.status.value,
@@ -178,6 +184,7 @@ def trigger_quality_check(
     result = run_quality_check(db, doc_id)
     if result is None:
         raise HTTPException(status_code=404, detail="文档不存在")
+    audit_record(db, admin.username, "quality_check", "document", doc_id, {"score": result.get("score")})
     return result
 
 
@@ -195,6 +202,7 @@ def trigger_card_generation(
     if doc is None:
         raise HTTPException(status_code=404, detail="文档不存在")
     cards = generate_for_document(db, doc_id, settings=ConfigStore(db).get_settings())
+    audit_record(db, admin.username, "generate_cards", "document", doc_id, {"created": len(cards)})
     return {"document_id": doc_id, "created": len(cards)}
 
 
@@ -240,6 +248,10 @@ def get_document_file(
         raise HTTPException(status_code=404, detail="文件不存在") from exc
     media_type = mimetypes.guess_type(doc.file_name or "")[0] or "application/pdf"
     disposition = "attachment" if download else "inline"
+    audit_record(
+        db, user.username, "download" if download else "preview", "document", doc_id,
+        {"file_name": doc.file_name},
+    )
     filename = quote(doc.file_name or "document.pdf")
     return Response(
         content=data,
@@ -263,6 +275,7 @@ def mark_document_obsolete(
     doc.version_state = "obsolete"
     db.commit()
     refresh_version_states(db, doc.standard_no)
+    audit_record(db, admin.username, "obsolete", "document", doc_id)
     db.refresh(doc)
     return _doc_to_out(doc)
 
@@ -280,6 +293,7 @@ def restore_document_version(
     doc.version_state = "current"
     db.commit()
     refresh_version_states(db, doc.standard_no)
+    audit_record(db, admin.username, "restore", "document", doc_id)
     db.refresh(doc)
     return _doc_to_out(doc)
 
@@ -303,6 +317,7 @@ def delete_document(
     # 删除解析产物图片（parsed/{id}/images/）
     storage.delete_prefix(f"parsed/{doc_id}/images/")
 
+    audit_record(db, user.username, "delete", "document", doc_id, {"title": doc.title})
     standard_no = doc.standard_no
     # 删除文档记录（级联删除 Chunks）
     db.delete(doc)

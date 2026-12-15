@@ -356,6 +356,62 @@ function bindUsers() {
   $("#user-refresh-btn").addEventListener("click", loadUsers);
 }
 
+/* ---------------- 审计日志 ---------------- */
+
+const AUDIT_ACTION_LABELS = {
+  login: "登录",
+  upload: "上传",
+  preview: "预览",
+  download: "下载",
+  delete: "删除",
+  query: "问答",
+  export: "导出",
+  obsolete: "作废",
+  restore: "恢复",
+  quality_check: "质检",
+  generate_cards: "生成卡片",
+  permission_change: "权限变更",
+  config_change: "配置变更",
+};
+
+function renderAudits(logs) {
+  const tbody = $("#audit-table-body");
+  const empty = $("#audit-empty");
+  empty.hidden = logs.length > 0;
+  tbody.innerHTML = logs
+    .map((l) => {
+      const resource = [l.resource_type, l.resource_id].filter(Boolean).join(" #");
+      const detail = l.detail ? JSON.stringify(l.detail) : "";
+      return `
+      <tr>
+        <td>${esc(formatTime(l.created_at))}</td>
+        <td><span class="cell-title">${esc(l.username)}</span></td>
+        <td><span class="status-badge status-published">${AUDIT_ACTION_LABELS[l.action] || esc(l.action)}</span></td>
+        <td>${esc(resource || "—")}</td>
+        <td class="audit-detail" title="${esc(detail)}">${esc(detail || "—")}</td>
+        <td>${esc(l.ip || "—")}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+async function loadAudits() {
+  const action = $("#audit-action-filter").value;
+  const params = action ? "?action=" + encodeURIComponent(action) : "";
+  try {
+    const logs = await apiFetch("/admin/audit-logs" + params);
+    renderAudits(Array.isArray(logs) ? logs : []);
+  } catch (err) {
+    renderAudits([]);
+    toast("审计日志加载失败：" + err.message, "error");
+  }
+}
+
+function bindAudits() {
+  $("#audit-refresh-btn").addEventListener("click", loadAudits);
+  $("#audit-action-filter").addEventListener("change", loadAudits);
+}
+
 /* ---------------- 初始化 ---------------- */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -366,4 +422,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#admin-logout-btn").addEventListener("click", logout);
   loadConfig();
   loadUsers();
+  bindAudits();
+  loadAudits();
 });

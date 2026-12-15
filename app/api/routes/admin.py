@@ -55,6 +55,9 @@ def update_config(
     admin: User = Depends(require_admin),
 ):
     store.set(key, body.value)
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "config_change", "config", key, {"value": body.value})
     return _find_config(store, key)
 
 
@@ -65,6 +68,9 @@ def update_config_batch(
     admin: User = Depends(require_admin),
 ):
     store.set_batch(body.items)
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "config_change", "config", None, {"keys": list(body.items)})
     return {"updated": len(body.items)}
 
 
@@ -110,6 +116,37 @@ def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admi
     return [UserOut.model_validate(u) for u in users]
 
 
+@router.get("/audit-logs")
+def list_audit_logs(
+    action: str | None = None,
+    username: str | None = None,
+    resource_id: str | None = None,
+    skip: int = 0,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """审计日志查询（合规追溯）"""
+    from app.services.audit import list_logs
+
+    logs = list_logs(
+        db, action=action, username=username, resource_id=resource_id, skip=skip, limit=limit
+    )
+    return [
+        {
+            "id": log.id,
+            "username": log.username,
+            "action": log.action,
+            "resource_type": log.resource_type,
+            "resource_id": log.resource_id,
+            "detail": log.detail,
+            "ip": log.ip,
+            "created_at": log.created_at,
+        }
+        for log in logs
+    ]
+
+
 @router.put("/users/{user_id}", response_model=UserOut)
 def update_user(
     user_id: int,
@@ -136,4 +173,10 @@ def update_user(
             raise HTTPException(status_code=422, detail="role 仅支持 admin / user") from exc
     db.commit()
     db.refresh(user)
+    from app.services.audit import record as audit_record
+
+    audit_record(
+        db, admin.username, "permission_change", "user", user_id,
+        {"fields": body.model_dump(exclude_none=True)},
+    )
     return UserOut.model_validate(user)
