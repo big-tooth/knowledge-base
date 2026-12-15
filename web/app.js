@@ -695,7 +695,7 @@ async function openMeModal() {
     ["显示名称", info.display_name],
     ["角色", info.role === "admin" ? "管理员" : "普通用户"],
     ["工号", info.employee_no],
-    ["部门", info.department || deptName(info.department_id) || "—"],
+    ["部门", info.department || "—"],
     ["岗位", info.position],
     ["权限标签", (info.permission_tags || []).join(", ") || "—"],
     ["文档域授权", (info.domain_access || []).join(", ") || "全部域"],
