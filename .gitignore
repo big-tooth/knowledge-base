@@ -22,6 +22,10 @@ assets/
 .env.deploy
 uploads/
 
+# 测试与运行临时产物
+data-gym-cache/
+pytest-of-*/
+
 # 编辑器与系统杂项
 *.swp
 .DS_Store
