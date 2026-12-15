@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>通用知识库</title>
-  <link rel="stylesheet" href="style.css?v=20261215.12">
-  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.12">
+  <link rel="stylesheet" href="style.css?v=20261215.13">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.13">
 </head>
 <body>
   <div class="app">
@@ -52,7 +52,8 @@
         </button>
         <nav class="tabs" role="tablist">
           <button class="tab active" id="tab-upload" data-tab="upload" role="tab" aria-selected="true">文档上传</button>
-          <button class="tab" id="tab-chat" data-tab="chat" role="tab" aria-selected="false">智能问答</button>
+        <button class="tab" id="tab-chat" data-tab="chat" role="tab" aria-selected="false">智能问答</button>
+        <button class="tab" id="tab-cards" data-tab="cards" role="tab" aria-selected="false">知识卡片</button>
         </nav>
         <div class="topbar-meta" id="doc-count-label">0 份文档</div>
         <div class="topbar-auth" id="topbar-auth">
@@ -171,6 +172,34 @@
           </div>
         </div>
       </section>
+
+      <section class="panel" id="panel-cards" role="tabpanel">
+        <div class="cards-toolbar">
+          <div>
+            <h3 class="cards-title">知识卡片</h3>
+            <p class="cards-sub">从标准条款自动提炼的结构化知识点（定义/指标/要求/流程/方法），人工审核后发布</p>
+          </div>
+          <div class="cards-filters">
+            <select id="cards-status-filter" aria-label="状态筛选">
+              <option value="">全部状态</option>
+              <option value="draft">待审核</option>
+              <option value="published">已发布</option>
+              <option value="rejected">已驳回</option>
+            </select>
+            <select id="cards-type-filter" aria-label="类型筛选">
+              <option value="">全部类型</option>
+              <option value="definition">定义类</option>
+              <option value="metric">指标类</option>
+              <option value="requirement">要求类</option>
+              <option value="process">流程类</option>
+              <option value="method">方法类</option>
+            </select>
+            <button class="btn btn-outline btn-sm" id="cards-refresh-btn">刷新</button>
+          </div>
+        </div>
+        <div class="cards-grid" id="cards-grid"></div>
+        <div class="empty-hint" id="cards-empty" hidden>暂无知识卡片</div>
+      </section>
     </main>
   </div>
 
@@ -189,10 +218,10 @@
     </div>
   </div>
 
-  <script src="vendor/marked.min.js?v=20261215.12"></script>
-  <script src="vendor/purify.min.js?v=20261215.12"></script>
-  <script src="vendor/katex/katex.min.js?v=20261215.12"></script>
-  <script src="vendor/katex/auto-render.min.js?v=20261215.12"></script>
-  <script src="app.js?v=20261215.12"></script>
+  <script src="vendor/marked.min.js?v=20261215.13"></script>
+  <script src="vendor/purify.min.js?v=20261215.13"></script>
+  <script src="vendor/katex/katex.min.js?v=20261215.13"></script>
+  <script src="vendor/katex/auto-render.min.js?v=20261215.13"></script>
+  <script src="app.js?v=20261215.13"></script>
 </body>
 </html>

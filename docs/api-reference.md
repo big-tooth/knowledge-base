@@ -1,6 +1,6 @@
 # API 参考手册
 
-本文档覆盖系统全部 21 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
+本文档覆盖系统全部 25 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
 
 - **在线交互文档**：启动服务后访问 `http://localhost:8000/docs`（Swagger UI）
 - **数据格式**：请求与响应均为 JSON（上传接口除外，使用 multipart/form-data）
@@ -23,14 +23,18 @@
 | 11 | POST | /api/documents/{id}/restore | admin token | 取消作废（自动重算版本状态） |
 | 12 | GET | /api/documents/{id}/quality-report | Bearer token | 最新质检报告 |
 | 13 | POST | /api/documents/{id}/quality-check | admin token | 手动触发质检 |
-| 14 | POST | /api/query | Bearer token | 智能问答 |
-| 15 | GET | /api/conversations/{id}/messages | Bearer token | 会话历史 |
-| 16 | GET | /api/admin/config | admin token | 全部配置（secret 脱敏） |
-| 17 | PUT | /api/admin/config/{key} | admin token | 更新单项配置 |
-| 18 | PUT | /api/admin/config | admin token | 批量更新配置 |
-| 19 | POST | /api/admin/config/test-connection | admin token | 模型配置连接测试 |
-| 20 | GET | /api/admin/users | admin token | 用户列表 |
-| 21 | GET | /api/health | 无需 token | 健康检查 |
+| 14 | POST | /api/documents/{id}/generate-cards | admin token | 生成知识卡片 |
+| 15 | GET | /api/cards | Bearer token | 知识卡片列表（普通用户仅已发布） |
+| 16 | POST | /api/cards/{id}/publish | admin token | 审核通过发布卡片 |
+| 17 | POST | /api/cards/{id}/reject | admin token | 审核驳回卡片 |
+| 18 | POST | /api/query | Bearer token | 智能问答 |
+| 19 | GET | /api/conversations/{id}/messages | Bearer token | 会话历史 |
+| 20 | GET | /api/admin/config | admin token | 全部配置（secret 脱敏） |
+| 21 | PUT | /api/admin/config/{key} | admin token | 更新单项配置 |
+| 22 | PUT | /api/admin/config | admin token | 批量更新配置 |
+| 23 | POST | /api/admin/config/test-connection | admin token | 模型配置连接测试 |
+| 24 | GET | /api/admin/users | admin token | 用户列表 |
+| 25 | GET | /api/health | 无需 token | 健康检查 |
 
 ---
 

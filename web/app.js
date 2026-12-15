@@ -477,7 +477,97 @@ function switchTab(name) {
   });
   $("#panel-upload").classList.toggle("active", name === "upload");
   $("#panel-chat").classList.toggle("active", name === "chat");
+  $("#panel-cards").classList.toggle("active", name === "cards");
+  if (name === "cards") loadCards();
   closeSidebar();
+}
+
+/* ---------------- 知识卡片 ---------------- */
+
+const CARD_TYPE_LABELS = {
+  definition: "定义",
+  metric: "指标",
+  requirement: "要求",
+  process: "流程",
+  method: "方法",
+};
+const CARD_STATUS_LABELS = { draft: "待审核", published: "已发布", rejected: "已驳回" };
+
+function renderCards(cards) {
+  const grid = $("#cards-grid");
+  const empty = $("#cards-empty");
+  empty.hidden = cards.length > 0;
+  grid.innerHTML = cards
+    .map((c) => {
+      const statusCls =
+        c.status === "published" ? "status-published" : c.status === "rejected" ? "status-failed" : "status-review";
+      return `
+      <div class="card-item">
+        <div class="card-head">
+          <span class="card-type-badge type-${esc(c.card_type)}">${CARD_TYPE_LABELS[c.card_type] || esc(c.card_type)}</span>
+          <span class="status-badge ${statusCls}">${CARD_STATUS_LABELS[c.status] || esc(c.status)}</span>
+          ${c.confidence !== null && c.confidence !== undefined && c.confidence < 0.5 ? `<span class="card-low-conf">待人工确认</span>` : ""}
+        </div>
+        <h4 class="card-title">${esc(c.title)}</h4>
+        <div class="card-content markdown-body">${renderMarkdown(c.content)}</div>
+        ${c.scope ? `<div class="card-scope"><b>适用范围</b>：${esc(c.scope)}</div>` : ""}
+        <div class="card-foot">
+          <span class="card-source">${esc(c.document_title || "")}${c.clause_no ? " · 条款 " + esc(c.clause_no) : ""}${c.page_no ? " · 第 " + esc(c.page_no) + " 页" : ""}</span>
+          <span class="card-actions">
+            <button class="btn btn-outline btn-sm" data-card-preview="${c.document_id}">原文</button>
+            ${isAdmin() && c.status !== "published" ? `<button class="btn btn-outline btn-sm" data-card-publish="${c.id}">发布</button>` : ""}
+            ${isAdmin() && c.status !== "rejected" ? `<button class="btn btn-outline btn-sm" data-card-reject="${c.id}">驳回</button>` : ""}
+          </span>
+        </div>
+      </div>`;
+    })
+    .join("");
+}
+
+async function loadCards() {
+  const status = $("#cards-status-filter").value;
+  const type = $("#cards-type-filter").value;
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (type) params.set("card_type", type);
+  try {
+    const cards = await apiFetch("/cards?" + params.toString());
+    renderCards(Array.isArray(cards) ? cards : []);
+  } catch (err) {
+    renderCards([]);
+    toast("知识卡片加载失败：" + err.message, "error");
+  }
+}
+
+async function setCardStatus(id, action) {
+  try {
+    await apiFetch("/cards/" + id + "/" + action, { method: "POST" });
+    toast(action === "publish" ? "卡片已发布" : "卡片已驳回", "success");
+    await loadCards();
+  } catch (err) {
+    toast("操作失败：" + err.message, "error");
+  }
+}
+
+function bindCards() {
+  $("#cards-grid").addEventListener("click", (e) => {
+    const preview = e.target.closest("[data-card-preview]");
+    if (preview) {
+      openDocPreview(Number(preview.dataset.cardPreview));
+      return;
+    }
+    const publish = e.target.closest("[data-card-publish]");
+    if (publish) {
+      setCardStatus(Number(publish.dataset.cardPublish), "publish");
+      return;
+    }
+    const reject = e.target.closest("[data-card-reject]");
+    if (reject) setCardStatus(Number(reject.dataset.cardReject), "reject");
+  });
+  $("#cards-refresh-btn").addEventListener("click", loadCards);
+  $("#cards-status-filter").addEventListener("change", loadCards);
+  $("#cards-type-filter").addEventListener("change", loadCards);
+  if (!isAdmin()) $("#cards-status-filter").hidden = true;
 }
 
 /* ---------------- 文档上传 ---------------- */
@@ -989,6 +1079,7 @@ function init() {
 bindSidebarDocs();
 bindDocTable();
 bindPreview();
+bindCards();
   const logoutBtn = $("#logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", logout);
   renderSessions();

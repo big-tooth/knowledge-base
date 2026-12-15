@@ -102,7 +102,13 @@ def process_document(self, document_id: int) -> dict:
         # 知识质检：规则校验/重复检测/时效性/自动打标签，不通过标记待修正
         from app.services.quality import run_quality_check
 
-        run_quality_check(db, document_id)
+        quality = run_quality_check(db, document_id)
+
+        # 知识卡片生成：质检通过后提炼卡片草稿，人工审核后发布
+        if quality is None or quality.get("passed", True):
+            from app.services.cards import generate_for_document
+
+            generate_for_document(db, document_id, settings=settings)
 
         logger.info("Document %s processed: %d chunks", document_id, len(chunks))
         return {

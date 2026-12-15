@@ -3,7 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes import documents, health, query, auth, admin
+from app.api.routes import documents, health, query, auth, admin, cards
 from app.database import init_db, SessionLocal
 
 app = FastAPI(title="通用知识库")
@@ -23,6 +23,7 @@ app.include_router(query.router)
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(cards.router)
 
 # 挂载静态文件（必须在 API 路由之后）
 app.mount("/", StaticFiles(directory="web", html=True), name="static")

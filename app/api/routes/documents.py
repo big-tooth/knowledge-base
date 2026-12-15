@@ -161,6 +161,23 @@ def trigger_quality_check(
     return result
 
 
+@router.post("/{doc_id}/generate-cards")
+def trigger_card_generation(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """手动触发知识卡片生成（管理员），返回生成数量"""
+    from app.services.cards import generate_for_document
+    from app.services.config_store import ConfigStore
+
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    cards = generate_for_document(db, doc_id, settings=ConfigStore(db).get_settings())
+    return {"document_id": doc_id, "created": len(cards)}
+
+
 @router.get("/{doc_id}/images/{image_name}")
 def get_document_image(
     doc_id: int,
