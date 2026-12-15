@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>通用知识库</title>
-  <link rel="stylesheet" href="style.css?v=20261215.21">
-  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.21">
+  <link rel="stylesheet" href="style.css?v=20261215.22">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css?v=20261215.22">
 </head>
 <body>
   <div class="app">
@@ -58,6 +58,7 @@
         </nav>
         <div class="topbar-meta" id="doc-count-label">0 份文档</div>
         <div class="topbar-auth" id="topbar-auth">
+  <button class="btn btn-outline btn-sm" id="me-btn" type="button" hidden>个人中心</button>
   <a class="btn btn-outline btn-sm" id="admin-entry-btn" href="admin/index.html" hidden>管理后台</a>
   <span class="topbar-user" id="topbar-username"></span>
   <button class="btn btn-ghost btn-sm" type="button" id="logout-btn">退出</button>
@@ -248,6 +249,42 @@
     </main>
   </div>
 
+  <!-- 文档详情弹层 -->
+  <div class="preview-overlay" id="doc-modal" hidden>
+    <div class="preview-panel" style="width:680px;height:auto;max-height:88vh;overflow:auto">
+      <div class="preview-bar">
+        <span class="preview-title" id="doc-modal-title">文档详情</span>
+        <div class="preview-actions">
+          <button class="btn btn-outline btn-sm" id="doc-modal-preview" type="button">预览</button>
+          <button class="btn btn-ghost btn-sm" id="doc-modal-close" type="button">关闭</button>
+        </div>
+      </div>
+      <div style="padding:12px 20px 20px" id="doc-modal-body"></div>
+    </div>
+  </div>
+
+  <!-- 个人中心弹层 -->
+  <div class="preview-overlay" id="me-modal" hidden>
+    <div class="preview-panel" style="width:640px;height:auto;max-height:88vh;overflow:auto">
+      <div class="preview-bar">
+        <span class="preview-title">个人中心</span>
+        <div class="preview-actions">
+          <button class="btn btn-ghost btn-sm" id="me-modal-close" type="button">关闭</button>
+        </div>
+      </div>
+      <div style="padding:12px 20px 20px">
+        <div class="meta-grid" id="me-info"></div>
+        <h4 style="margin:16px 0 8px;font-size:13px">修改密码</h4>
+        <div class="config-row"><div class="config-meta"><div class="config-label">原密码</div></div><div class="config-control"><input id="me-old" type="password"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">新密码</div></div><div class="config-control"><input id="me-new" type="password" placeholder="至少 6 位"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">确认新密码</div></div><div class="config-control"><input id="me-new2" type="password"></div></div>
+        <div style="text-align:right;margin:8px 0 4px"><button class="btn btn-primary btn-sm" id="me-save-pwd" type="button">修改密码</button></div>
+        <h4 style="margin:16px 0 8px;font-size:13px">最近问答</h4>
+        <div class="dept-list" id="me-conversations" style="max-height:220px"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
   <div class="preview-overlay" id="preview-overlay" hidden>
@@ -263,10 +300,10 @@
     </div>
   </div>
 
-  <script src="vendor/marked.min.js?v=20261215.21"></script>
-  <script src="vendor/purify.min.js?v=20261215.21"></script>
-  <script src="vendor/katex/katex.min.js?v=20261215.21"></script>
-  <script src="vendor/katex/auto-render.min.js?v=20261215.21"></script>
-  <script src="app.js?v=20261215.21"></script>
+  <script src="vendor/marked.min.js?v=20261215.22"></script>
+  <script src="vendor/purify.min.js?v=20261215.22"></script>
+  <script src="vendor/katex/katex.min.js?v=20261215.22"></script>
+  <script src="vendor/katex/auto-render.min.js?v=20261215.22"></script>
+  <script src="app.js?v=20261215.22"></script>
 </body>
 </html>

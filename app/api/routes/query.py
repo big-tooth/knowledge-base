@@ -27,7 +27,9 @@ def query(
         if conv is None:
             raise HTTPException(status_code=404, detail="会话不存在")
     else:
-        conv = Conversation(user_id=request.user_id, title=request.question[:100])
+        # 以鉴权身份归属会话（request.user_id 仅作无鉴权兼容）
+        owner_id = str(user.id) if user is not None else (request.user_id or "anonymous")
+        conv = Conversation(user_id=owner_id, title=request.question[:100])
         db.add(conv)
         db.commit()
         db.refresh(conv)
@@ -102,6 +104,25 @@ def query(
         unverified_citations=result.get("unverified_citations", []),
         rewritten_query=result.get("rewritten_query"),
     )
+
+
+@router.get("/conversations")
+def list_conversations(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """我的会话列表（个人中心问答历史）"""
+    rows = (
+        db.query(Conversation)
+        .filter(Conversation.user_id == str(user.id))
+        .order_by(Conversation.id.desc())
+        .limit(50)
+        .all()
+    )
+    return [
+        {"id": c.id, "title": c.title, "created_at": c.created_at, "updated_at": c.created_at}
+        for c in rows
+    ]
 
 
 @router.get("/conversations/{conv_id}/messages", response_model=list[ChatMessage])

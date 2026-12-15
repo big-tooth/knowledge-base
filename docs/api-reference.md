@@ -1,6 +1,6 @@
 # API 参考手册
 
-本文档覆盖系统全部 45 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
+本文档覆盖系统全部 46 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
 
 - **在线交互文档**：启动服务后访问 `http://localhost:8000/docs`（Swagger UI）
 - **数据格式**：请求与响应均为 JSON（上传接口除外，使用 multipart/form-data）
@@ -54,6 +54,8 @@
 | 42 | POST | /api/admin/users | admin token | 创建用户 |
 | 43 | POST | /api/admin/users/{id}/reset-password | admin token | 重置密码 |
 | 44 | POST | /api/admin/users/{id}/toggle-active | admin token | 启用/停用用户 |
+| 45 | POST | /api/auth/change-password | Bearer token | 自助修改密码 |
+| 46 | GET | /api/conversations | Bearer token | 我的问答历史 |
 | 26 | GET | /api/health | 无需 token | 健康检查 |
 
 ---

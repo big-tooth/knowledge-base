@@ -82,6 +82,67 @@ def test_create_user_validation():
     assert resp.status_code == 422
 
 
+def test_change_password_wrong_old():
+    from app.services.auth import auth_server as _auth
+
+    db = MagicMock()
+    user = User(
+        id=7, username="u7", password_hash=_auth.hash_password("OldPass99"),
+        role=UserRole.USER, is_active=True,
+    )
+
+    def _db():
+        yield db
+
+    def _user():
+        return user
+
+    from app.api.deps import get_current_user
+
+    app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_current_user] = _user
+    client = TestClient(app)
+    try:
+        resp = client.post(
+            "/api/auth/change-password",
+            json={"old_password": "wrong", "new_password": "NewPass1"},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 400
+
+
+def test_list_conversations_requires_auth_user_scope():
+    from app.api.deps import get_current_user
+    from app.models import Conversation
+
+    db = MagicMock()
+    user = User(id=7, username="u7", password_hash="x", role=UserRole.USER, is_active=True)
+    conv = MagicMock()
+    conv.id = 1
+    conv.title = "测试对话"
+    conv.user_id = "7"
+    conv.created_at = None
+    conv.updated_at = None
+
+    def _db():
+        yield db
+
+    def _user():
+        return user
+
+    db.query(Conversation).filter().order_by().limit().all.return_value = [conv]
+    app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_current_user] = _user
+    client = TestClient(app)
+    try:
+        resp = client.get("/api/conversations")
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    assert resp.json()[0]["title"] == "测试对话"
+
+
 def test_reset_password_too_short():
     db = MagicMock()
     client = _client_with_db(db)

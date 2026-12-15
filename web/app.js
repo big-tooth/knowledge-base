@@ -337,6 +337,7 @@ function renderDocTable() {
         </td>
         <td class="col-actions">
           <span class="row-actions">
+            <button class="btn btn-outline btn-sm" data-doc-detail="${doc.id}">详情</button>
             <button class="btn btn-outline btn-sm" data-preview-doc="${doc.id}">预览</button>
             <button class="btn btn-outline btn-sm" data-refresh-doc="${doc.id}">刷新</button>
             ${
@@ -638,6 +639,100 @@ function renderWatermark() {
   const tile = '<span class="watermark-tile" style="opacity:' + (Number(wm.opacity) || 0.12) + ';transform:rotate(' + (Number(wm.angle) || -22) + 'deg)">' + esc(text) + '</span>';
   layer.innerHTML = new Array(24).fill(tile).join("");
   panel.appendChild(layer);
+}
+
+
+/* ---------------- 文档详情弹层 ---------------- */
+
+function fmtWhen(v) {
+  return v ? String(v).replace("T", " ").slice(0, 16) : "—";
+}
+
+function stdKey(s) {
+  return String(s || "").toLowerCase().replace(/[\s\/-]/g, "");
+}
+
+function openDocModal(doc) {
+  if (!doc) return;
+  const domains = (APP_SETTINGS && APP_SETTINGS.domains) || [];
+  const dom = domains.find((d) => d.key === (doc.doc_domain || "iso"));
+  const reviewLabel =
+    doc.review_state === "pending" ? "待审核" : doc.review_state === "rejected" ? "已驳回" : "—";
+  const rows = [
+    ["标准名称", doc.title],
+    ["标准号", doc.standard_no],
+    ["版本", doc.version],
+    ["发布日期", doc.publish_date],
+    ["解析状态", (STATUS_LABEL[doc.status] || {}).label || doc.status],
+    ["版本状态", (STATUS_LABEL[doc.version_state] || {}).label || doc.version_state],
+    ["审核状态", reviewLabel + (doc.review_note ? "（" + doc.review_note + "）" : "")],
+    ["下次复核", doc.next_review_at || "—"],
+    ["文档域", (dom && dom.name) || doc.doc_domain || "iso"],
+    ["二级分类", doc.category || "—"],
+    ["权限标签", (doc.permission_tags || []).join(", ") || "—"],
+    ["质检", doc.quality_score !== null && doc.quality_score !== undefined ? doc.quality_score + (doc.quality_passed ? "（通过）" : "（不通过）") : "—"],
+    ["上传时间", fmtWhen(doc.created_at)],
+    ["解析错误", doc.parse_error || "—"],
+  ];
+  const family = documents.filter((d) => stdKey(d.standard_no) === stdKey(doc.standard_no));
+  $("#doc-modal-title").textContent = (doc.standard_no || doc.title || "") + " 详情";
+  $("#doc-modal-body").innerHTML =
+    '<div class="meta-grid">' + rows.map((r) => '<div class="meta-cell"><div class="meta-label">' + esc(r[0]) + '</div><div class="meta-value">' + esc(String(r[1] ?? "—")) + '</div></div>').join("") + '</div>' +
+    (family.length > 1 ?
+      '<h4 style="margin:16px 0 8px;font-size:13px">版本族（' + family.length + '）</h4><div class="dept-list" style="max-height:180px">' +
+      family.map((d) => '<div class="dept-item"><span class="dept-name">' + esc((d.version || "") + " · " + (STATUS_LABEL[d.version_state] || {}).label) + '</span><button class="btn btn-outline btn-sm" data-family-preview="' + d.id + '">预览</button></div>').join("") +
+      '</div>' : "");
+  $("#doc-modal-preview").dataset.previewDoc = doc.id;
+  $("#doc-modal").hidden = false;
+}
+
+/* ---------------- 个人中心 ---------------- */
+
+async function openMeModal() {
+  const info = ME || {};
+  const rows = [
+    ["用户名", info.username],
+    ["显示名称", info.display_name],
+    ["角色", info.role === "admin" ? "管理员" : "普通用户"],
+    ["工号", info.employee_no],
+    ["部门", info.department || deptName(info.department_id) || "—"],
+    ["岗位", info.position],
+    ["权限标签", (info.permission_tags || []).join(", ") || "—"],
+    ["文档域授权", (info.domain_access || []).join(", ") || "全部域"],
+  ];
+  $("#me-info").innerHTML = rows
+    .map((r) => '<div class="meta-cell"><div class="meta-label">' + esc(r[0]) + '</div><div class="meta-value">' + esc(String(r[1] ?? "—")) + '</div></div>')
+    .join("");
+  let convs = [];
+  try {
+    convs = ((await apiFetch("/conversations")) || []).slice(0, 10);
+  } catch (e) {
+    convs = [];
+  }
+  $("#me-conversations").innerHTML =
+    convs.length
+      ? convs
+          .map((c) => '<div class="dept-item" data-me-conv="' + c.id + '"><span class="dept-name">' + esc(c.title || "未命名对话") + '</span><span class="dept-count">' + esc(fmtWhen(c.updated_at)) + '</span></div>')
+          .join("")
+      : '<div class="empty-hint">暂无问答记录</div>';
+  $("#me-modal").hidden = false;
+}
+
+async function changeMyPassword() {
+  const oldPwd = $("#me-old").value;
+  const newPwd = $("#me-new").value;
+  if (newPwd !== $("#me-new2").value) { toast("两次输入的新密码不一致", "error"); return; }
+  try {
+    await apiFetch("/auth/change-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ old_password: oldPwd, new_password: newPwd }),
+    });
+    toast("密码已修改", "success");
+    $("#me-old").value = $("#me-new").value = $("#me-new2").value = "";
+  } catch (err) {
+    toast("修改失败：" + err.message, "error");
+  }
 }
 
 /* ---------------- 条款对比 ---------------- */
@@ -1224,6 +1319,11 @@ function bindDocTable() {
       setDocumentVersionState(Number(restore.dataset.restoreDoc), "restore");
       return;
     }
+    const detail = e.target.closest("[data-doc-detail]");
+    if (detail) {
+      openDocModal(documents.find((d) => d.id === Number(detail.dataset.docDetail)));
+      return;
+    }
     const preview = e.target.closest("[data-preview-doc]");
     if (preview) {
       openDocPreview(Number(preview.dataset.previewDoc));
@@ -1299,6 +1399,23 @@ bindCards();
 bindSearchFilters();
   bindCitations();
   loadAppSettings();
+  const meBtn = $("#me-btn");
+  if (meBtn) {
+    meBtn.addEventListener("click", openMeModal);
+    meBtn.hidden = false;
+  }
+  const meClose = $("#me-modal-close");
+  if (meClose) meClose.addEventListener("click", () => ($("#me-modal").hidden = true));
+  const meSave = $("#me-save-pwd");
+  if (meSave) meSave.addEventListener("click", changeMyPassword);
+  const meConv = $("#me-conversations");
+  if (meConv) meConv.addEventListener("click", (e) => { const row = e.target.closest("[data-me-conv]"); if (row) { $("#me-modal").hidden = true; switchConversation(Number(row.dataset.meConv)); } });
+  const docClose = $("#doc-modal-close");
+  if (docClose) docClose.addEventListener("click", () => ($("#doc-modal").hidden = true));
+  const docPrev = $("#doc-modal-preview");
+  if (docPrev) docPrev.addEventListener("click", () => { $("#doc-modal").hidden = true; openDocPreview(Number(docPrev.dataset.previewDoc)); });
+  const docBody = $("#doc-modal-body");
+  if (docBody) docBody.addEventListener("click", (e) => { const row = e.target.closest("[data-family-preview]"); if (row) { $("#doc-modal").hidden = true; openDocPreview(Number(row.dataset.familyPreview)); } });
   const cmpBtn = $("#cmp-run-btn");
   if (cmpBtn) cmpBtn.addEventListener("click", runCompare);
   const logoutBtn = $("#logout-btn");

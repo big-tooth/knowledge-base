@@ -699,6 +699,27 @@ input, textarea { font-family: inherit; color: inherit; }
   color: var(--color-primary);
 }
 
+/* ---------------- 详情/个人中心元数据 ---------------- */
+.meta-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px 16px;
+}
+.meta-cell {
+  min-width: 0;
+}
+.meta-label {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  margin-bottom: 2px;
+}
+.meta-value {
+  font-size: 13px;
+  color: var(--color-text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 /* ---------------- 预览水印与防复制 ---------------- */
 .watermark-layer {
   position: absolute;

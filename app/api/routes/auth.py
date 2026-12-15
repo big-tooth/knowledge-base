@@ -89,6 +89,29 @@ def dingtalk_login(req: dict, db: Session = Depends(get_db)):
     )
 
 
+@router.post("/change-password")
+def change_password(
+    req: dict,
+    db: Session = Depends(get_db),
+    current: User = Depends(get_current_user),
+):
+    """用户自助修改密码（校验原密码）"""
+    old_password = str(req.get("old_password") or "")
+    new_password = str(req.get("new_password") or "")
+    if not auth_server.verify_password(old_password, current.password_hash):
+        raise HTTPException(status_code=400, detail="原密码不正确")
+    if len(new_password) < 6:
+        raise HTTPException(status_code=422, detail="新密码至少 6 位")
+    if old_password == new_password:
+        raise HTTPException(status_code=422, detail="新密码不能与原密码相同")
+    current.password_hash = auth_server.hash_password(new_password)
+    db.commit()
+    from app.services.audit import record as audit_record
+
+    audit_record(db, current.username, "permission_change", "user", current.id, {"action": "change_password"})
+    return {"changed": True}
+
+
 @router.get("/me", response_model=UserOut)
 def get_me(user: User = Depends(get_current_user)):
     return UserOut.model_validate(user)

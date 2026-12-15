@@ -166,7 +166,7 @@ pytest -k clause       # 按名称过滤
 
 配置位于 `pyproject.toml`：`testpaths = ["tests"]`，`asyncio_mode = "auto"`。
 
-### 5.2 测试清单（136 个）
+### 5.2 测试清单（138 个）
 
 | 文件 | 数量 | 覆盖内容 |
 |------|------|----------|
