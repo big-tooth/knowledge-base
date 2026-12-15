@@ -658,6 +658,8 @@ input, textarea { font-family: inherit; color: inherit; }
 .card-source { font-size: 11px; color: var(--color-text-faint); }
 .card-actions { display: flex; gap: var(--space-1); }
 
+.cite-jump { margin-left: auto; }
+
 /* ---------------- 高级检索条件 ---------------- */
 .search-filters {
   display: flex;

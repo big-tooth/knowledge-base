@@ -414,7 +414,7 @@ async function runQualityCheck(id) {
 
 let previewObjectUrl = null;
 
-async function openDocPreview(id) {
+async function openDocPreview(id, page) {
   const doc = documents.find((d) => d.id === id);
   try {
     const resp = await fetch(API_BASE + "/documents/" + id + "/file", {
@@ -427,7 +427,7 @@ async function openDocPreview(id) {
     previewObjectUrl = URL.createObjectURL(blob);
     $("#preview-title").textContent =
       (doc ? doc.title : "文档") + (doc && doc.file_name ? " · " + doc.file_name : "");
-    $("#preview-frame").src = previewObjectUrl;
+    $("#preview-frame").src = previewObjectUrl + (page ? "#page=" + page : "");
     const dl = $("#preview-download");
     if (doc && doc.can_download === false) {
       dl.hidden = true;
@@ -519,7 +519,7 @@ function renderCards(cards) {
         <div class="card-foot">
           <span class="card-source">${esc(c.document_title || "")}${c.clause_no ? " · 条款 " + esc(c.clause_no) : ""}${c.page_no ? " · 第 " + esc(c.page_no) + " 页" : ""}</span>
           <span class="card-actions">
-            <button class="btn btn-outline btn-sm" data-card-preview="${c.document_id}">原文</button>
+            <button class="btn btn-outline btn-sm" data-card-preview="${c.document_id}" data-card-page="${c.page_no ?? ""}">原文</button>
             ${isAdmin() && c.status !== "published" ? `<button class="btn btn-outline btn-sm" data-card-publish="${c.id}">发布</button>` : ""}
             ${isAdmin() && c.status !== "rejected" ? `<button class="btn btn-outline btn-sm" data-card-reject="${c.id}">驳回</button>` : ""}
           </span>
@@ -554,11 +554,21 @@ async function setCardStatus(id, action) {
   }
 }
 
+function bindCitations() {
+  // 引用卡片「原文」跳转（聊天消息动态渲染，用文档级委托）
+  document.addEventListener("click", (e) => {
+    const jump = e.target.closest("[data-cite-preview]");
+    if (jump) {
+      openDocPreview(Number(jump.dataset.citePreview), jump.dataset.citePage || null);
+    }
+  });
+}
+
 function bindCards() {
   $("#cards-grid").addEventListener("click", (e) => {
     const preview = e.target.closest("[data-card-preview]");
     if (preview) {
-      openDocPreview(Number(preview.dataset.cardPreview));
+      openDocPreview(Number(preview.dataset.cardPreview), preview.dataset.cardPage || null);
       return;
     }
     const publish = e.target.closest("[data-card-publish]");
@@ -758,6 +768,7 @@ function citationsHtml(citations) {
             <span class="citation-standard">${esc(stdLine)}</span>
             ${clauseBits.length ? `<span class="citation-clause">${clauseBits.join(" · ")}</span>` : ""}
             ${page ? `<span class="citation-page">${page}</span>` : ""}
+            <button class="btn btn-outline btn-sm cite-jump" data-cite-preview="${c.document_id}" data-cite-page="${c.page_no ?? ""}">原文</button>
           </div>
           <div class="citation-content">${esc(c.content || "")}</div>
           ${score ? `<div class="citation-score">${score}</div>` : ""}
@@ -1127,6 +1138,7 @@ bindDocTable();
 bindPreview();
 bindCards();
 bindSearchFilters();
+  bindCitations();
   const logoutBtn = $("#logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", logout);
   renderSessions();
