@@ -187,6 +187,23 @@ function statusBadgeHtml(status, parseError) {
 
 const TERMINAL_STATUSES = ["published", "failed", "needs_review"];
 
+/* ---------------- 版本状态 ---------------- */
+
+const VERSION_STATE_INFO = {
+  current: { label: "现行", cls: "status-published" },
+  historical: { label: "历史版本", cls: "status-review" },
+  obsolete: { label: "作废", cls: "status-failed" },
+};
+
+function versionBadgeHtml(state) {
+  const info = VERSION_STATE_INFO[state] || VERSION_STATE_INFO.current;
+  return `<span class="status-badge ${info.cls}" title="版本状态">${info.label}</span>`;
+}
+
+function isAdmin() {
+  return localStorage.getItem(AUTH_ROLE_KEY) === "admin";
+}
+
 /* ---------------- 全局状态 ---------------- */
 
 let documents = [];
@@ -281,6 +298,7 @@ function renderSidebarDocs() {
           <span class="doc-sub">
             <span>${esc(doc.standard_no)}${doc.version ? " " + esc(doc.version) : ""}</span>
             <span class="status-badge ${info.cls}">${esc(info.label)}</span>
+            ${versionBadgeHtml(doc.version_state)}
           </span>
         </span>
         <button class="doc-delete" data-del-doc="${doc.id}" title="删除文档" aria-label="删除文档">×</button>
@@ -306,12 +324,21 @@ function renderDocTable() {
         <td>${esc(doc.version || "—")}</td>
         <td>
           ${statusBadgeHtml(doc.status, doc.parse_error)}
+          ${versionBadgeHtml(doc.version_state)}
+          ${doc.superseded_by_id ? `<span class="parse-error-note" title="文档 ID ${esc(doc.superseded_by_id)}">已由新版本替代</span>` : ""}
           ${doc.status === "failed" && doc.parse_error ? `<span class="parse-error-note" title="${esc(doc.parse_error)}">${esc(doc.parse_error)}</span>` : ""}
         </td>
         <td class="col-actions">
           <span class="row-actions">
             <button class="btn btn-outline btn-sm" data-preview-doc="${doc.id}">预览</button>
             <button class="btn btn-outline btn-sm" data-refresh-doc="${doc.id}">刷新</button>
+            ${
+              isAdmin()
+                ? doc.version_state === "obsolete"
+                  ? `<button class="btn btn-outline btn-sm" data-restore-doc="${doc.id}">恢复</button>`
+                  : `<button class="btn btn-outline btn-sm" data-obsolete-doc="${doc.id}">作废</button>`
+                : ""
+            }
             <button class="btn btn-danger-ghost btn-sm" data-del-doc="${doc.id}">删除</button>
           </span>
         </td>
@@ -346,6 +373,18 @@ async function deleteDocument(id) {
     await loadDocuments();
   } catch (err) {
     toast("删除失败：" + err.message, "error");
+  }
+}
+
+async function setDocumentVersionState(id, action) {
+  const label = action === "obsolete" ? "作废" : "恢复";
+  if (!confirm(`确定${label}该文档？`)) return;
+  try {
+    await apiFetch("/documents/" + id + "/" + action, { method: "POST" });
+    toast(`已${label}`, "success");
+    await loadDocuments();
+  } catch (err) {
+    toast(`${label}失败：` + err.message, "error");
   }
 }
 
@@ -842,6 +881,16 @@ function bindSidebarDocs() {
 
 function bindDocTable() {
   $("#doc-table-body").addEventListener("click", (e) => {
+    const obsolete = e.target.closest("[data-obsolete-doc]");
+    if (obsolete) {
+      setDocumentVersionState(Number(obsolete.dataset.obsoleteDoc), "obsolete");
+      return;
+    }
+    const restore = e.target.closest("[data-restore-doc]");
+    if (restore) {
+      setDocumentVersionState(Number(restore.dataset.restoreDoc), "restore");
+      return;
+    }
     const preview = e.target.closest("[data-preview-doc]");
     if (preview) {
       openDocPreview(Number(preview.dataset.previewDoc));

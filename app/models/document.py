@@ -17,6 +17,14 @@ class DocumentStatus(str, enum.Enum):
     NEEDS_REVIEW = "needs_review"
 
 
+class VersionState(str, enum.Enum):
+    """标准版本时效状态（版本管理）"""
+
+    CURRENT = "current"        # 现行有效
+    HISTORICAL = "historical"  # 历史版本（被新版替代）
+    OBSOLETE = "obsolete"      # 作废（人工标记）
+
+
 class Document(Base):
     __tablename__ = "documents"
 
@@ -33,6 +41,13 @@ class Document(Base):
     )
     parse_result_path: Mapped[str | None] = mapped_column(String(1024), comment="解析结果 Markdown 路径")
     parse_error: Mapped[str | None] = mapped_column(Text, comment="解析错误信息")
+    version_state: Mapped[str] = mapped_column(
+        String(20), default=VersionState.CURRENT.value, index=True,
+        comment="版本状态: current/historical/obsolete",
+    )
+    superseded_by_id: Mapped[int | None] = mapped_column(
+        Integer, nullable=True, comment="被哪个新版本替代（documents.id）"
+    )
     permission_tags: Mapped[dict | None] = mapped_column(JSON, default=dict, comment="权限标签")
     metadata_: Mapped[dict | None] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

@@ -41,12 +41,17 @@ def init_db():
 
 
 def _ensure_user_permission_column():
-    """为已有库补齐 users.permission_tags 列（create_all 不会为已有表加列）"""
+    """为已有库补齐新增列（create_all 不会为已有表加列）"""
     from sqlalchemy import text
 
     with engine.connect() as conn:
         try:
-            conn.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS permission_tags JSON"))
+            for ddl in (
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS permission_tags JSON",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS version_state VARCHAR(20) DEFAULT 'current'",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS superseded_by_id INTEGER",
+            ):
+                conn.execute(text(ddl))
             conn.commit()
         except Exception:
             # MySQL 8 不支持 IF NOT EXISTS；列已存在时报错忽略

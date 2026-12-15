@@ -1,6 +1,6 @@
 # API 参考手册
 
-本文档覆盖系统全部 17 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
+本文档覆盖系统全部 19 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
 
 - **在线交互文档**：启动服务后访问 `http://localhost:8000/docs`（Swagger UI）
 - **数据格式**：请求与响应均为 JSON（上传接口除外，使用 multipart/form-data）
@@ -19,14 +19,16 @@
 | 7 | DELETE | /api/documents/{id} | Bearer token | 删除文档 |
 | 8 | GET | /api/documents/{id}/images/{name} | Bearer token | 文档图片（解析产物） |
 | 9 | GET | /api/documents/{id}/file | Bearer token | 文档在线预览/下载 |
-| 10 | POST | /api/query | Bearer token | 智能问答 |
-| 11 | GET | /api/conversations/{id}/messages | Bearer token | 会话历史 |
-| 12 | GET | /api/admin/config | admin token | 全部配置（secret 脱敏） |
-| 13 | PUT | /api/admin/config/{key} | admin token | 更新单项配置 |
-| 14 | PUT | /api/admin/config | admin token | 批量更新配置 |
-| 15 | POST | /api/admin/config/test-connection | admin token | 模型配置连接测试 |
-| 16 | GET | /api/admin/users | admin token | 用户列表 |
-| 17 | GET | /api/health | 无需 token | 健康检查 |
+| 10 | POST | /api/documents/{id}/obsolete | admin token | 标记文档作废 |
+| 11 | POST | /api/documents/{id}/restore | admin token | 取消作废（自动重算版本状态） |
+| 12 | POST | /api/query | Bearer token | 智能问答 |
+| 13 | GET | /api/conversations/{id}/messages | Bearer token | 会话历史 |
+| 14 | GET | /api/admin/config | admin token | 全部配置（secret 脱敏） |
+| 15 | PUT | /api/admin/config/{key} | admin token | 更新单项配置 |
+| 16 | PUT | /api/admin/config | admin token | 批量更新配置 |
+| 17 | POST | /api/admin/config/test-connection | admin token | 模型配置连接测试 |
+| 18 | GET | /api/admin/users | admin token | 用户列表 |
+| 19 | GET | /api/health | 无需 token | 健康检查 |
 
 ---
 

@@ -7,12 +7,13 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import Response
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_storage
+from app.api.deps import get_current_user, get_storage, require_admin
 from app.database import get_db
 from app.models import Document, DocumentStatus, User
 from app.schemas import DocumentOut, DocumentUploadResponse
 from app.services.permissions import can_access, normalize_tags, visible_document_ids
 from app.services.storage import StorageService
+from app.services.versioning import refresh_version_states
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
@@ -27,6 +28,8 @@ def _doc_to_out(doc: Document) -> DocumentOut:
         file_name=doc.file_name,
         status=doc.status.value,
         parse_error=doc.parse_error,
+        version_state=doc.version_state or "current",
+        superseded_by_id=doc.superseded_by_id,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
     )
@@ -168,6 +171,40 @@ def get_document_file(
     )
 
 
+@router.post("/{doc_id}/obsolete", response_model=DocumentOut)
+def mark_document_obsolete(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """标记文档作废（人工判定，自动重算不改写作废状态）"""
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    doc.version_state = "obsolete"
+    db.commit()
+    refresh_version_states(db, doc.standard_no)
+    db.refresh(doc)
+    return _doc_to_out(doc)
+
+
+@router.post("/{doc_id}/restore", response_model=DocumentOut)
+def restore_document_version(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """取消作废：由版本规则自动重算为现行/历史版本"""
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    doc.version_state = "current"
+    db.commit()
+    refresh_version_states(db, doc.standard_no)
+    db.refresh(doc)
+    return _doc_to_out(doc)
+
+
 @router.delete("/{doc_id}")
 def delete_document(
     doc_id: int,
@@ -187,8 +224,12 @@ def delete_document(
     # 删除解析产物图片（parsed/{id}/images/）
     storage.delete_prefix(f"parsed/{doc_id}/images/")
 
+    standard_no = doc.standard_no
     # 删除文档记录（级联删除 Chunks）
     db.delete(doc)
     db.commit()
+
+    # 删除后重算该标准的版本状态（替代关系可能变化）
+    refresh_version_states(db, standard_no)
 
     return {"message": "文档已删除", "id": doc_id}

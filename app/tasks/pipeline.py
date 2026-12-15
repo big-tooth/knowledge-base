@@ -94,6 +94,11 @@ def process_document(self, document_id: int) -> dict:
             doc.status = DocumentStatus.PUBLISHED
         db.commit()
 
+        # 版本管理：按标准号重算现行/历史版本与替代关系
+        from app.services.versioning import refresh_version_states
+
+        refresh_version_states(db, doc.standard_no)
+
         logger.info("Document %s processed: %d chunks", document_id, len(chunks))
         return {
             "status": "success",

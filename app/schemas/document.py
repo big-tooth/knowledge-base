@@ -20,6 +20,8 @@ class DocumentOut(BaseModel):
     file_name: str
     status: str
     parse_error: str | None = None
+    version_state: str = "current"
+    superseded_by_id: int | None = None
     created_at: datetime
     updated_at: datetime
 

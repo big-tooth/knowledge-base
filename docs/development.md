@@ -166,7 +166,7 @@ pytest -k clause       # 按名称过滤
 
 配置位于 `pyproject.toml`：`testpaths = ["tests"]`，`asyncio_mode = "auto"`。
 
-### 5.2 测试清单（71 个）
+### 5.2 测试清单（77 个）
 
 | 文件 | 数量 | 覆盖内容 |
 |------|------|----------|
@@ -187,6 +187,7 @@ pytest -k clause       # 按名称过滤
 | test_history_citations.py | 1 | 会话历史回传引用卡片 |
 | test_citation_verify.py | 6 | 引用核验：标准+条款匹配、条款不符、标准不符、纯标准引用、空值忽略、内容提及有据 |
 | test_rewrite_question.py | 5 | 问题改写：LLM 改写、无历史跳过、异常回退、改写查询用于检索、路由透传防回归 |
+| test_versioning.py | 6 | 版本管理：标准号归一化、版本排序、自动标历史、归一分组、作废不覆盖、年份后缀推断 |
 
 ### 5.3 测试原则
 
