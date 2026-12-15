@@ -35,6 +35,12 @@
           </svg>
           用户管理
         </button>
+        <button class="admin-nav-item" type="button" data-panel="dashboard">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 13V7M6 13V3M10 13V9M14 13V5"/>
+          </svg>
+          运营看板
+        </button>
         <button class="admin-nav-item" type="button" data-panel="integration">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
             <path d="M2 5h12M2 8h12M2 11h12M5 2v12M11 2v12"/>
@@ -128,6 +134,30 @@
               </table>
               <div class="empty-hint" id="user-empty" hidden>暂无用户记录</div>
             </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 运营看板 -->
+        <section class="admin-panel" id="panel-dashboard">
+          <div class="admin-panel-head">
+            <div>
+              <h3>运营看板</h3>
+              <p class="card-sub">文档处理量、问答次数、无答案率、高频问题与待审核预警</p>
+            </div>
+            <div class="config-group-actions">
+              <button class="btn btn-outline btn-sm" type="button" id="dashboard-refresh-btn">刷新</button>
+            </div>
+          </div>
+          <div class="stat-grid" id="stat-grid"></div>
+          <div class="org-layout" style="margin-top:16px">
+            <div class="card org-left">
+              <div class="config-group-head"><h3>高频问题 Top 10</h3></div>
+              <div class="dept-list" id="dash-top-questions"></div>
+            </div>
+            <div class="card org-right">
+              <div class="config-group-head"><h3>最近提问</h3></div>
+              <div class="dept-list" id="dash-recent"></div>
             </div>
           </div>
         </section>

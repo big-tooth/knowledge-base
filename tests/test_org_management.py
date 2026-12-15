@@ -143,6 +143,27 @@ def test_list_conversations_requires_auth_user_scope():
     assert resp.json()[0]["title"] == "测试对话"
 
 
+def test_dashboard_structure():
+    db = MagicMock()
+    m = db.query.return_value
+    m.count.return_value = 3
+    m.all.return_value = []
+    m.group_by.return_value.all.return_value = []
+    m.filter.return_value.count.return_value = 3
+    m.filter.return_value.distinct.return_value.all.return_value = []
+    m.filter.return_value.group_by.return_value.all.return_value = []
+    m.filter.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    m.filter.return_value.group_by.return_value.order_by.return_value.limit.return_value.all.return_value = []
+    client = _client_with_db(db)
+    try:
+        resp = client.get("/api/admin/dashboard")
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 200
+    body = resp.json()
+    assert set(body) >= {"documents", "questions", "pending", "users", "top_questions", "recent_questions"}
+
+
 def test_reset_password_too_short():
     db = MagicMock()
     client = _client_with_db(db)

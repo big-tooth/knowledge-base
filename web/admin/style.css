@@ -281,6 +281,35 @@
   font-size: 12px;
   color: var(--color-text);
 }
+/* ---------------- 运营看板 ---------------- */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.stat-card {
+  background: var(--color-surface, #fff);
+  border: 1px solid var(--color-border, #e5ded2);
+  border-radius: 10px;
+  padding: 14px 16px;
+}
+.stat-value {
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--color-primary, #b0794a);
+}
+.stat-label {
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7268);
+  margin-top: 2px;
+}
+.q-count-bar {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-primary, #c49a6c);
+  margin-top: 4px;
+}
+
 /* ---------------- 组织架构左右布局（部门 3 : 成员 7） ---------------- */
 .org-layout {
   display: grid;

@@ -112,6 +112,57 @@ const CATEGORY_ORDER = ["LLM", "Embedding", "Parser", "Retrieval"];
 const TESTABLE_PROVIDERS = { llm: "LLM", embedding: "Embedding", mineru: "MinerU", rerank: "Rerank", oa: "泛微OA", dingtalk: "钉钉" };
 let configItems = [];
 
+/* ---------------- 运营看板 ---------------- */
+
+async function loadDashboard() {
+  try {
+    renderDashboard(await apiFetch("/admin/dashboard"));
+  } catch (err) {
+    toast("看板加载失败：" + err.message, "error");
+  }
+}
+
+function renderDashboard(d) {
+  const st = (d.documents || {}).status || {};
+  const q = d.questions || {};
+  const p = d.pending || {};
+  const u = d.users || {};
+  const cards = [
+    ["文档总数", (d.documents || {}).total ?? 0],
+    ["已发布", st.published ?? 0],
+    ["近 7 日上传", (d.documents || {}).uploads_7d ?? 0],
+    ["问答总数", q.total ?? 0],
+    ["近 7 日问答", q.last_7d ?? 0],
+    ["24 小时问答", q.last_24h ?? 0],
+    ["无答案率", Math.round((q.no_answer_rate ?? 0) * 100) + "%"],
+    ["待审核文档", p.review_pending ?? 0],
+    ["复核到期", p.review_due ?? 0],
+    ["卡片草稿", p.cards_draft ?? 0],
+    ["活跃用户(7日)", u.active_7d ?? 0],
+    ["用户总数", u.total ?? 0],
+  ];
+  $("#stat-grid").innerHTML = cards
+    .map((c) => '<div class="stat-card"><div class="stat-value">' + esc(String(c[1])) + '</div><div class="stat-label">' + esc(c[0]) + '</div></div>')
+    .join("");
+  const tops = d.top_questions || [];
+  const maxCount = tops.length ? tops[0].count : 1;
+  $("#dash-top-questions").innerHTML =
+    tops.length
+      ? tops
+          .map((t) => '<div class="dept-item" style="cursor:default"><span class="dept-name" title="' + esc(t.q) + '">' + esc(t.q) + '</span><span class="dept-count">×' + t.count + '</span><div class="q-count-bar" style="width:' + Math.max(8, Math.round((t.count / maxCount) * 100)) + '%"></div></div>')
+          .join("")
+      : '<div class="empty-hint">暂无提问记录</div>';
+  const recents = d.recent_questions || [];
+  $("#dash-recent").innerHTML =
+    recents.length
+      ? recents.map((s, i) => '<div class="dept-item" style="cursor:default"><span class="dept-name">' + (i + 1) + '. ' + esc(s) + '</span></div>').join("")
+      : '<div class="empty-hint">暂无提问记录</div>';
+}
+
+function bindDashboard() {
+  $("#dashboard-refresh-btn").addEventListener("click", loadDashboard);
+}
+
 /* ---------------- Tab 切换 ---------------- */
 
 function switchPanel(name) {
@@ -121,6 +172,7 @@ function switchPanel(name) {
   document.querySelectorAll(".admin-panel").forEach((panel) => {
     panel.classList.toggle("active", panel.id === "panel-" + name);
   });
+  if (name === "dashboard") loadDashboard();
 }
 
 function bindNav() {
@@ -785,4 +837,5 @@ document.addEventListener("DOMContentLoaded", () => {
   loadAudits();
   bindIntegration();
   bindUserManagement();
+  bindDashboard();
 });

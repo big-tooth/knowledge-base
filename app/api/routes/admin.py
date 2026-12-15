@@ -1,10 +1,11 @@
 """管理端路由: 系统配置 CRUD、用户列表"""
 from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_config_store, require_admin
 from app.database import get_db
-from app.models import Department, User, UserRole
+from app.models import Department, Document, User, UserRole
 from app.schemas import (
     ConfigBatchUpdate,
     ConfigItem,
@@ -178,6 +179,81 @@ def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admi
     users = db.query(User).order_by(User.id).all()
     return [UserOut.model_validate(u) for u in users]
 
+
+
+# ---------------- 运营看板 ----------------
+
+
+@router.get("/dashboard")
+def get_dashboard(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """运营看板：文档处理量、问答次数、无答案率、高频问题、待审核与预警"""
+    from datetime import datetime, timedelta
+
+    from app.models import Conversation, KnowledgeCard, Message
+
+    now = datetime.utcnow()
+    d7 = now - timedelta(days=7)
+
+    def count(query):
+        return query.count()
+
+    # 文档处理量
+    doc_total = db.query(Document).count()
+    status_rows = db.query(Document.status, func.count(Document.id)).group_by(Document.status).all()
+    status_map = {str(s.value if s else "none"): c for s, c in status_rows}
+    uploads_7d = db.query(Document).filter(Document.created_at >= d7).count()
+
+    # 问答次数与无答案率
+    conv_total = db.query(Conversation).count()
+    q_total = db.query(Message).filter(Message.role == "user").count()
+    q_7d = db.query(Message).filter(Message.role == "user", Message.created_at >= d7).count()
+    q_today = db.query(Message).filter(Message.role == "user", Message.created_at >= now - timedelta(days=1)).count()
+    no_answer = db.query(Message).filter(Message.role == "assistant", Message.content.like("未找到相关%")).count()
+    ans_total = db.query(Message).filter(Message.role == "assistant").count()
+    rate = round(no_answer / ans_total, 4) if ans_total else 0.0
+
+    # 待审核与预警
+    review_pending = db.query(Document).filter(Document.review_state == "pending").count()
+    review_due = len(__import__("app.services.lifecycle", fromlist=["review_due_ids"]).review_due_ids(db))
+    cards_draft = db.query(KnowledgeCard).filter(KnowledgeCard.status == "draft").count()
+    ver_rows = db.query(Document.version_state, func.count(Document.id)).group_by(Document.version_state).all()
+    ver_map = {str(s or "current"): c for s, c in ver_rows}
+
+    # 用户活跃度
+    users_total = db.query(User).count()
+    admins = db.query(User).filter(User.role == UserRole.ADMIN).count()
+    conv_rows = db.query(Conversation.user_id).filter(Conversation.created_at >= d7).distinct().all()
+    active_7d = len({r[0] for r in conv_rows})
+
+    # 高频问题（按问题文本聚合计数）
+    q_rows = (
+        db.query(Message.content, func.count(Message.id))
+        .filter(Message.role == "user")
+        .group_by(Message.content)
+        .order_by(func.count(Message.id).desc())
+        .limit(10)
+        .all()
+    )
+    recent = (
+        db.query(Message.content)
+        .filter(Message.role == "user")
+        .order_by(Message.id.desc())
+        .limit(10)
+        .all()
+    )
+
+    return {
+        "documents": {"total": doc_total, "uploads_7d": uploads_7d, "status": status_map},
+        "questions": {
+            "conversations": conv_total, "total": q_total, "last_7d": q_7d, "last_24h": q_today,
+            "no_answer": no_answer, "no_answer_rate": rate,
+        },
+        "pending": {"review_pending": review_pending, "review_due": review_due, "cards_draft": cards_draft},
+        "versions": ver_map,
+        "users": {"total": users_total, "admins": admins, "active_7d": active_7d},
+        "top_questions": [{"q": (q[:80] or ""), "count": c} for q, c in q_rows],
+        "recent_questions": [(r[0][:80] or "") for r in recent],
+    }
 
 INTEGRATION_FIELDS = {
     "dingtalk": [
