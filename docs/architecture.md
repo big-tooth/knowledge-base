@@ -88,6 +88,20 @@ api 与 worker 共享 `uploads` 卷；postgres、rustfs 各有持久化卷。服
 - `celery_app.py`：Celery 应用配置。JSON 序列化、`Asia/Shanghai` 时区、`task_acks_late`、`worker_prefetch_multiplier=1`，`CELERY_TASK_ALWAYS_EAGER=true` 时任务同步执行（开发模式，无需 Worker）。
 - `pipeline.py`：`process_document` 任务，知识生产流水线（见 §4.1），幂等可重跑，失败时置 `status=FAILED` 并记录 `parse_error`。
 
+### 2.4 领域服务（治理与集成）
+
+| 服务 | 职责 |
+|------|------|
+| `rerank.py` | Rerank API 客户端（Cohere 兼容 `/rerank`，token/失败降级权重排序） |
+| `quality.py` | 知识质检（E001/E002 + W001-W008 规则、评分、排除检索） |
+| `cards.py` | 知识卡片生成（条款提取 → LLM JSON 提炼 → 兜底，审核流） |
+| `lifecycle.py` | 文档生命周期（送审/发布/复核日期/到期清单） |
+| `security.py` | 敏感词检测与脱敏（mask/block/warn） |
+| `domains.py` | 文档域定义（后台 JSON 配置，含默认权限与二级分类） |
+| `compare.py` | 条款对比分析（条款对齐 + 差异分类 + LLM 总结） |
+| `dingtalk.py` | 钉钉集成（gettoken 缓存、通讯录同步、工作通知、H5 免登） |
+| `mineru_api.py` | MinerU 远程解析客户端（`/v1/tasks` 契约轮询） |
+
 ## 3. 数据库设计
 
 共 7 张表（`app/models/` + `app/services/vector_store.py`）：
@@ -173,6 +187,18 @@ uploaded → parsing → vectorizing → published
 | updated_at | datetime | 更新时间 |
 
 启动时 `init_defaults` 幂等写入 19 项默认配置，读取顺序为 **DB 优先，缺失/空值回落 `.env` 的 Settings 默认值**。
+
+### 3.7 治理与组织扩展表
+
+| 表 | 用途 |
+|------|------|
+| `quality_reports` | 质检报告（评分、passed、issue JSON、parse_metrics） |
+| `knowledge_cards` | 知识卡片（类型、标题、内容、条款绑定、draft/published/rejected） |
+| `audit_logs` | 全链路审计（action/target/detail/用户名/时间） |
+| `departments` | 部门树（code 唯一、parent_id、sort_order） |
+| `bad_cases` | 问答错误台账（question/answer/reason/note/status 流转） |
+
+扩展列：`documents` 增加 `category`（二级分类）、`superseded_by_id`（替代关系）、`review_state/review_note/next_review_at`（生命周期）、`doc_domain/ops_mask`（域与操作权限）；`users` 增加 `employee_no/department/position/department_id/domain_access`。
 
 ## 4. 核心数据流
 

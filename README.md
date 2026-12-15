@@ -24,6 +24,8 @@
 - **钉钉集成**：管理后台 OA 集成栏目——连接测试、通讯录同步（工号映射建号）、工作通知推送、H5 免登接口
 - **部门与用户管理**：树形部门（编码唯一/防环/成员保护）、用户全生命周期（建号/编辑/重置密码/启停/部门归属）——为 RBAC 角色权限管理预留
 - **体验增强**：标准详情弹层（元数据/版本族/质检一览）、个人中心（我的信息/修改密码/问答历史）
+- **运营闭环**：运营看板（处理量/问答数/无答案率/高频问题/预警）、bad case 台账（回答一键报错 → 状态流转 → 根因迭代）
+- **运营闭环**：运营看板（处理量/问答数/无答案率/高频问题/预警）、bad case 台账（回答一键报错 → 状态流转 → 根因迭代）
 - **精排与生命周期**：Rerank API 二次精排（权重兜底）；文档审核发布流程（送审/通过/驳回/定期复核提醒）
 - **权限与角色**：JWT 认证，管理员 / 普通用户两级角色，首个注册用户自动成为管理员
 
@@ -133,23 +135,15 @@ celery -A app.tasks.celery_app worker --loglevel=info
 
 全部路径以 `/api` 开头，完整参数与响应结构见 [docs/api-reference.md](docs/api-reference.md)。
 
-| 分类 | 端点 | 说明 |
-|------|------|------|
-| 认证 | POST `/api/auth/register` | 注册（首个用户自动成为 admin） |
-| 认证 | POST `/api/auth/login` | 登录，返回 JWT |
-| 认证 | GET `/api/auth/me` | 当前用户信息（需 token） |
-| 文档 | POST `/api/documents/upload` | 上传 PDF（需 token） |
-| 文档 | GET `/api/documents` | 文档列表（需 token） |
-| 文档 | GET `/api/documents/{id}` | 文档详情（需 token） |
-| 文档 | DELETE `/api/documents/{id}` | 删除文档（需 token） |
-| 问答 | POST `/api/query` | 智能问答（需 token） |
-| 问答 | GET `/api/conversations/{id}/messages` | 会话历史（需 token） |
-| 管理 | GET `/api/admin/config` | 全部配置，secret 脱敏（需 admin） |
-| 管理 | PUT `/api/admin/config/{key}` | 更新单项配置（需 admin） |
-| 管理 | PUT `/api/admin/config` | 批量更新配置（需 admin） |
-| 管理 | POST `/api/admin/config/test-connection` | 模型配置连接测试（需 admin） |
-| 管理 | GET `/api/admin/users` | 用户列表（需 admin） |
-| 公开 | GET `/api/health` | 健康检查 |
+| 分类 | 端点数 | 代表端点 |
+|------|--------|----------|
+| 认证与个人 | 6 | register / login / me / change-password / dingtalk-login |
+| 文档与预览 | 8 | upload / list / detail / preview / download / 质检 / 版本管理 / 审核发布 |
+| 问答与知识 | 8 | query / conversations / bad-cases / cards / compare / settings |
+| 管理·配置 | 4 | config 读写（secret 脱敏）/ 连接测试 |
+| 管理·组织 | 7 | departments CRUD / users 建号·重置·启停 |
+| 管理·运营与集成 | 17 | dashboard / bad case 台账 / 审计日志 / 集成配置 / 钉钉测试·同步·通知 |
+| 公开 | 1 | health |
 
 ## 项目结构
 
@@ -158,13 +152,21 @@ celery -A app.tasks.celery_app worker --loglevel=info
 │   ├── main.py              # FastAPI 入口（路由挂载 + 启动初始化）
 │   ├── config.py            # 环境变量配置（Settings）
 │   ├── database.py          # 数据库连接与建表
-│   ├── models/              # SQLAlchemy 模型（document/chunk/conversation/user/config_store）
+│   ├── models/              # SQLAlchemy 模型（document/chunk/conversation/user/department/quality/card/audit/bad_case）
 │   ├── schemas/             # Pydantic Schema（document/query/auth/admin）
 │   ├── services/            # 业务服务
 │   │   ├── parser/          # 解析流水线（pipeline/chunker/mineru_parser/pymupdf_parser）
 │   │   ├── embedding.py     # 向量化服务
 │   │   ├── vector_store.py  # 向量存储（pgvector / JSON 双后端）
-│   │   ├── retrieval.py     # 混合检索 + Rerank + 引用式问答
+│   │   ├── retrieval.py     # 混合检索 + API 精排 + 引用式问答
+│   │   ├── rerank.py        # Rerank API 客户端（Cohere 兼容，权重兜底）
+│   │   ├── quality.py       # 知识质检（规则 + 评分 + 排除检索）
+│   │   ├── cards.py         # 知识卡片生成（LLM 提炼 + 审核流）
+│   │   ├── lifecycle.py     # 文档生命周期（送审/发布/复核）
+│   │   ├── security.py      # 敏感词检测与脱敏
+│   │   ├── domains.py       # 多域分类定义（后台 JSON 配置）
+│   │   ├── compare.py       # 条款对比分析
+│   │   ├── dingtalk.py      # 钉钉集成（通讯录/通知/免登）
 │   │   ├── llm.py           # LLM 服务（OpenAI 兼容）
 │   │   ├── storage.py       # 对象存储（RustFS/MinIO，降级本地）
 │   │   ├── auth.py          # JWT 认证与角色鉴权
@@ -172,7 +174,7 @@ celery -A app.tasks.celery_app worker --loglevel=info
 │   ├── api/                 # API 路由（deps + routes）
 │   └── tasks/               # Celery 异步任务（celery_app + pipeline）
 ├── web/                     # 前端界面（login/index/admin）
-├── tests/                   # 单元测试（138 个）
+├── tests/                   # 单元测试（141 个）
 ├── scripts/                 # PowerShell + BAT 部署脚本
 ├── docs/                    # 项目文档
 ├── docker-compose.yml       # Docker 服务编排
@@ -198,9 +200,9 @@ pip install -e ".[dev]"
 pytest
 ```
 
-共 138 个单元测试，覆盖 chunker、parser、storage、mineru api、image refs、vector dim、permissions、quality、cards、versioning、lifecycle、rerank、security、domains、compare、audit、schemas、api、admin。
+共 141 个单元测试，覆盖 chunker、parser、storage、mineru api、image refs、vector dim、permissions、quality、cards、versioning、lifecycle、rerank、security、domains、compare、dingtalk、bad case、org management、audit、schemas、api、admin。
 
-## MVP 范围（阶段 1）
+## 项目状态与路线图
 
 对应 AGENTS.md 规划中的「核心闭环」：
 
