@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理后台 · 通用知识库</title>
-  <link rel="stylesheet" href="../style.css?v=20261215.20">
-  <link rel="stylesheet" href="style.css?v=20261215.20">
+  <link rel="stylesheet" href="../style.css?v=20261215.21">
+  <link rel="stylesheet" href="style.css?v=20261215.21">
 </head>
 <body>
   <div class="admin-app">
@@ -82,34 +82,33 @@
           <div class="admin-panel-head">
             <div>
               <h3>用户管理</h3>
-              <p class="card-sub">查看系统用户、角色、状态与登录记录</p>
+              <p class="card-sub">左侧选择部门，右侧管理该部门成员</p>
             </div>
             <div class="config-group-actions">
               <button class="btn btn-outline btn-sm" type="button" id="user-refresh-btn">刷新</button>
-              <button class="btn btn-primary btn-sm" type="button" id="user-create-btn">新建用户</button>
             </div>
           </div>
 
-          <div class="card" style="margin-bottom:16px">
-            <div class="config-group-head">
-              <h3>部门管理</h3>
-              <div class="config-group-actions">
-                <button class="btn btn-primary btn-sm" type="button" id="dept-create-btn">新建部门</button>
+          <div class="org-layout">
+            <div class="card org-left">
+              <div class="config-group-head">
+                <h3>部门</h3>
+                <div class="config-group-actions">
+                  <button class="btn btn-primary btn-sm" type="button" id="dept-create-btn">新建部门</button>
+                </div>
               </div>
-            </div>
-            <div class="table-wrap">
-              <table class="doc-table" id="dept-table">
-                <thead>
-                  <tr><th>部门名称</th><th>编码</th><th>上级部门</th><th>成员数</th><th>排序</th><th>操作</th></tr>
-                </thead>
-                <tbody id="dept-table-body"></tbody>
-              </table>
+              <div class="dept-list" id="dept-list"></div>
               <div class="empty-hint" id="dept-empty" hidden>暂无部门，点「新建部门」创建</div>
             </div>
-          </div>
 
-          <div class="card">
-            <div class="table-wrap">
+            <div class="card org-right">
+              <div class="config-group-head">
+                <h3 id="members-title">全部成员</h3>
+                <div class="config-group-actions">
+                  <button class="btn btn-primary btn-sm" type="button" id="user-create-btn">新建用户</button>
+                </div>
+              </div>
+              <div class="table-wrap">
               <table class="doc-table" id="user-table">
                 <thead>
                   <tr>
@@ -128,6 +127,7 @@
                 <tbody id="user-table-body"></tbody>
               </table>
               <div class="empty-hint" id="user-empty" hidden>暂无用户记录</div>
+            </div>
             </div>
           </div>
         </section>

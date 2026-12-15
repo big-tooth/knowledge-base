@@ -318,6 +318,11 @@ let USERS = [];
 function renderUsers(users) {
   const tbody = $("#user-table-body");
   const empty = $("#user-empty");
+  users = users.filter((u) => {
+    if (SELECTED_DEPT === null) return true;
+    if (SELECTED_DEPT === "none") return !u.department_id;
+    return u.department_id === SELECTED_DEPT;
+  });
   empty.hidden = users.length > 0;
   tbody.innerHTML = users
     .map((u) => {
@@ -387,13 +392,15 @@ async function loadDepartments() {
   try {
     DEPARTMENTS = (await apiFetch("/admin/departments")) || [];
   } catch (e) { DEPARTMENTS = []; }
-  renderDepartments();
+  renderDeptList();
 }
 
-function renderDepartments() {
-  const tbody = $("#dept-table-body");
+let SELECTED_DEPT = null;
+
+function renderDeptList() {
+  const box = $("#dept-list");
   const empty = $("#dept-empty");
-  if (!tbody) return;
+  if (!box) return;
   empty.hidden = DEPARTMENTS.length > 0;
   const depth = (d) => {
     let n = 0;
@@ -404,20 +411,36 @@ function renderDepartments() {
     }
     return n;
   };
-  tbody.innerHTML = DEPARTMENTS
-    .map((d) => {
-      return '<tr>' +
-        '<td><span class="cell-title">' + "　".repeat(depth(d)) + esc(d.name) + '</span></td>' +
-        '<td>' + esc(d.code || "—") + '</td>' +
-        '<td>' + esc(deptName(d.parent_id) || "—") + '</td>' +
-        '<td>' + (d.user_count ?? 0) + '</td>' +
-        '<td>' + (d.sort_order ?? 0) + '</td>' +
-        '<td class="col-actions"><span class="row-actions">' +
+  const total = USERS.length;
+  const noneCount = USERS.filter((u) => !u.department_id).length;
+  const rows = [];
+  rows.push(
+    '<div class="dept-item' + (SELECTED_DEPT === null ? " selected" : "") + '" data-dept-all="1">' +
+      '<span class="dept-name">全部成员</span><span class="dept-count">' + total + '</span></div>'
+  );
+  rows.push(
+    '<div class="dept-item' + (SELECTED_DEPT === "none" ? " selected" : "") + '" data-dept-none="1">' +
+      '<span class="dept-name">未分配部门</span><span class="dept-count">' + noneCount + '</span></div>'
+  );
+  for (const d of DEPARTMENTS) {
+    const sel = SELECTED_DEPT === d.id ? " selected" : "";
+    rows.push(
+      '<div class="dept-item' + sel + '" data-dept-id="' + d.id + '">' +
+        '<span class="dept-name">' + "　".repeat(depth(d)) + esc(d.name) + '</span>' +
+        '<span class="dept-count">' + (d.user_count ?? 0) + '</span>' +
+        '<span class="row-actions">' +
           '<button class="btn btn-outline btn-sm" data-dept-edit="' + d.id + '">编辑</button>' +
           '<button class="btn btn-danger-ghost btn-sm" data-dept-del="' + d.id + '">删除</button>' +
-        '</span></td></tr>';
-    })
-    .join("");
+        '</span></div>'
+    );
+  }
+  box.innerHTML = rows.join("");
+  $("#members-title").textContent =
+    SELECTED_DEPT === null
+      ? "全部成员"
+      : SELECTED_DEPT === "none"
+        ? "未分配部门成员"
+        : ((DEPARTMENTS.find((x) => x.id === SELECTED_DEPT) || {}).name || "") + " 成员";
 }
 
 function openDeptModal(dept) {
@@ -484,7 +507,8 @@ function openUserModal(user) {
   $("#um-employee-no").value = (user && user.employee_no) || "";
   $("#um-position").value = (user && user.position) || "";
   $("#um-domains").value = ((user && user.domain_access) || []).join(",");
-  fillDeptSelect($("#um-department"), user && user.department_id);
+  const prefill = user ? user.department_id : typeof SELECTED_DEPT === "number" ? SELECTED_DEPT : null;
+  fillDeptSelect($("#um-department"), prefill);
   $("#user-modal").hidden = false;
 }
 
@@ -555,13 +579,20 @@ function bindUserManagement() {
     const toggle = e.target.closest("[data-user-toggle]");
     if (toggle) toggleUserActive(Number(toggle.dataset.userToggle));
   });
-  $("#dept-table-body").addEventListener("click", (e) => {
+  $("#dept-list").addEventListener("click", (e) => {
     const edit = e.target.closest("[data-dept-edit]");
     if (edit) { openDeptModal(DEPARTMENTS.find((d) => d.id === Number(edit.dataset.deptEdit))); return; }
     const del = e.target.closest("[data-dept-del]");
-    if (del) deleteDept(Number(del.dataset.deptDel));
+    if (del) { deleteDept(Number(del.dataset.deptDel)); return; }
+    const all = e.target.closest("[data-dept-all]");
+    if (all) { SELECTED_DEPT = null; renderDeptList(); renderUsers(USERS); return; }
+    const none = e.target.closest("[data-dept-none]");
+    if (none) { SELECTED_DEPT = "none"; renderDeptList(); renderUsers(USERS); return; }
+    const row = e.target.closest("[data-dept-id]");
+    if (row) { SELECTED_DEPT = Number(row.dataset.deptId); renderDeptList(); renderUsers(USERS); }
   });
   loadDepartments();
+  loadUsers();
 }
 
 /* ---------------- 审计日志 ---------------- */

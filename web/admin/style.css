@@ -281,6 +281,63 @@
   font-size: 12px;
   color: var(--color-text);
 }
+/* ---------------- 组织架构左右布局（部门 3 : 成员 7） ---------------- */
+.org-layout {
+  display: grid;
+  grid-template-columns: 3fr 7fr;
+  gap: var(--space-4, 16px);
+  align-items: start;
+}
+.org-left, .org-right {
+  min-width: 0;
+}
+.dept-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 4px 8px 12px;
+  max-height: 68vh;
+  overflow: auto;
+}
+.dept-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  font-size: 13px;
+  color: var(--color-text, #2c2c2a);
+}
+.dept-item:hover {
+  background: rgba(196, 154, 108, 0.1);
+}
+.dept-item.selected {
+  background: var(--color-primary-soft, #ead9c6);
+  border-color: var(--color-primary, #c49a6c);
+}
+.dept-item .dept-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dept-item .dept-count {
+  font-size: 12px;
+  color: var(--color-text-muted, #7a7268);
+}
+.dept-item .row-actions {
+  display: none;
+}
+.dept-item:hover .row-actions {
+  display: inline-flex;
+}
+@media (max-width: 960px) {
+  .org-layout {
+    grid-template-columns: 1fr;
+  }
+}
 .config-inline {
   display: flex;
   gap: var(--space-2);
