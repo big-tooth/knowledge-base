@@ -1,6 +1,6 @@
 # API 参考手册
 
-本文档覆盖系统全部 32 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
+本文档覆盖系统全部 38 个 API 端点。所有路径以 `/api` 开头，服务默认地址为 `http://localhost:8000`。
 
 - **在线交互文档**：启动服务后访问 `http://localhost:8000/docs`（Swagger UI）
 - **数据格式**：请求与响应均为 JSON（上传接口除外，使用 multipart/form-data）
@@ -41,6 +41,12 @@
 | 29 | GET | /api/admin/review-due | admin token | 复核到期文档 |
 | 30 | GET | /api/settings | Bearer token | 前端配置（水印/文档域） |
 | 31 | POST | /api/compare | Bearer token | 条款对比分析 |
+| 32 | GET | /api/admin/integration | admin token | 集成配置读取（密钥脱敏） |
+| 33 | POST | /api/admin/integration | admin token | 保存集成配置 |
+| 34 | POST | /api/admin/integration/dingtalk/test | admin token | 钉钉连接测试 |
+| 35 | POST | /api/admin/integration/dingtalk/sync-users | admin token | 钉钉通讯录同步 |
+| 36 | POST | /api/admin/integration/dingtalk/notice | admin token | 钉钉工作通知 |
+| 37 | POST | /api/auth/dingtalk-login | 无需 token | 钉钉 H5 免登 |
 | 26 | GET | /api/health | 无需 token | 健康检查 |
 
 ---

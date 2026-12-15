@@ -178,6 +178,130 @@ def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admi
     return [UserOut.model_validate(u) for u in users]
 
 
+INTEGRATION_FIELDS = {
+    "dingtalk": [
+        ("dingtalk_enabled", "enabled", False),
+        ("dingtalk_app_key", "app_key", ""),
+        ("dingtalk_app_secret", "app_secret", ""),
+        ("dingtalk_agent_id", "agent_id", ""),
+    ],
+    "oa": [
+        ("oa_enabled", "enabled", False),
+        ("oa_api_base", "api_base", ""),
+        ("oa_app_id", "app_id", ""),
+        ("oa_app_secret", "app_secret", ""),
+    ],
+}
+
+
+@router.get("/integration")
+def get_integration_config(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """集成连接配置（钉钉/泛微 OA），密钥脱敏回显"""
+    from app.services.config_store import ConfigStore
+
+    store = ConfigStore(db)
+    result = {}
+    for group, fields in INTEGRATION_FIELDS.items():
+        values = {}
+        for key, name, default in fields:
+            value = store.get(key, None)
+            value = default if value is None else value
+            if name.endswith("secret") and value:
+                value = SECRET_MASK
+            values[name] = value
+        result[group] = values
+    return result
+
+
+@router.post("/integration")
+def update_integration_config(
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """保存集成配置（密钥留空表示不修改）"""
+    from app.services.audit import record as audit_record
+    from app.services.config_store import ConfigStore
+
+    group = str(body.get("group") or "")
+    if group not in INTEGRATION_FIELDS:
+        raise HTTPException(status_code=422, detail="group 仅支持 dingtalk / oa")
+    values = body.get("values") or {}
+    store = ConfigStore(db)
+    saved = []
+    for key, name, default in INTEGRATION_FIELDS[group]:
+        if name not in values:
+            continue
+        value = values[name]
+        if name.endswith("secret") and (value in (None, "", SECRET_MASK)):
+            continue
+        store.set(key, str(value))
+        saved.append(name)
+    audit_record(db, admin.username, "config_change", "integration", group, {"fields": saved})
+    return {"group": group, "updated": saved}
+
+
+@router.post("/integration/dingtalk/test")
+def test_dingtalk(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """钉钉连接测试（gettoken 实测）"""
+    from app.services.config_store import ConfigStore
+    from app.services.dingtalk import DingTalkService
+
+    return DingTalkService(settings=ConfigStore(db).get_settings()).test_connection()
+
+
+@router.post("/integration/dingtalk/sync-users")
+def sync_dingtalk_users(
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """钉钉通讯录同步：按工号（userid）建立/更新本地账号"""
+    from app.services.audit import record as audit_record
+    from app.services.config_store import ConfigStore
+    from app.services.dingtalk import DingTalkService, sync_users_to_local
+
+    settings = ConfigStore(db).get_settings()
+    service = DingTalkService(settings=settings)
+    if not service.enabled:
+        raise HTTPException(status_code=400, detail="钉钉集成未启用")
+    try:
+        users = service.get_users()
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"钉钉通讯录拉取失败: {exc}") from exc
+    result = sync_users_to_local(db, users)
+    audit_record(db, admin.username, "permission_change", "dingtalk", None, {"sync": result})
+    return result
+
+
+@router.post("/integration/dingtalk/notice")
+def send_dingtalk_notice(
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """发送钉钉工作通知（联调/运营推送用）"""
+    from app.services.config_store import ConfigStore
+    from app.services.dingtalk import DingTalkError, DingTalkService
+
+    userids = [str(u).strip() for u in (body.get("userids") or []) if str(u).strip()]
+    title = str(body.get("title") or "知识库通知")
+    text = str(body.get("text") or "")
+    if not userids or not text:
+        raise HTTPException(status_code=422, detail="userids 与 text 必填")
+    service = DingTalkService(settings=ConfigStore(db).get_settings())
+    try:
+        result = service.send_work_notice(userids, title, text, body.get("url") or None)
+    except DingTalkError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return result
+
+
 @router.get("/review-due")
 def list_review_due(
     db: Session = Depends(get_db),

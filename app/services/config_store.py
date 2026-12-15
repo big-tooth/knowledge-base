@@ -41,14 +41,6 @@ DEFAULT_CONFIGS: list[dict] = [
     {"key": "watermark_angle", "value": "-22", "category": "security", "description": "水印旋转角度"},
     {"key": "copy_protect", "value": "true", "category": "security", "description": "预览区禁用复制与右键"},
     {"key": "doc_domains", "value": "", "category": "domains", "description": "文档域定义 JSON（名称/默认权限/二级分类），留空用内置三域"},
-    {"key": "oa_enabled", "value": "false", "category": "integration", "description": "泛微 OA 集成开关"},
-    {"key": "oa_api_base", "value": "", "category": "integration", "description": "泛微 OA API 地址"},
-    {"key": "oa_app_id", "value": "", "category": "integration", "description": "泛微集成应用 AppID"},
-    {"key": "oa_app_secret", "value": "", "category": "integration", "description": "泛微 AppSecret", "is_secret": True},
-    {"key": "dingtalk_enabled", "value": "false", "category": "integration", "description": "钉钉集成开关"},
-    {"key": "dingtalk_app_key", "value": "", "category": "integration", "description": "钉钉应用 AppKey"},
-    {"key": "dingtalk_app_secret", "value": "", "category": "integration", "description": "钉钉 AppSecret", "is_secret": True},
-    {"key": "dingtalk_agent_id", "value": "", "category": "integration", "description": "钉钉应用 AgentId"},
 ]
 
 _DEFAULT_META = {item["key"]: item for item in DEFAULT_CONFIGS}

@@ -407,6 +407,126 @@ async function loadAudits() {
   }
 }
 
+
+/* ---------------- OA 集成（钉钉 / 泛微） ---------------- */
+
+function showIntegrationResult(id, ok, message) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.hidden = false;
+  el.className = "test-result " + (ok ? "ok" : "fail");
+  el.textContent = (ok ? "✓ " : "✗ ") + message;
+}
+
+async function loadIntegration() {
+  try {
+    const data = await apiFetch("/admin/integration");
+    const dt = data.dingtalk || {};
+    const oa = data.oa || {};
+    $("#dt-enabled").value = String(dt.enabled ?? false);
+    $("#dt-app-key").value = dt.app_key || "";
+    $("#dt-app-secret").value = "";
+    $("#dt-app-secret").placeholder = dt.app_secret ? "已配置（留空保持不变）" : "输入新值以修改";
+    $("#dt-agent-id").value = dt.agent_id || "";
+    $("#oa-enabled").value = String(oa.enabled ?? false);
+    $("#oa-api-base").value = oa.api_base || "";
+    $("#oa-app-id").value = oa.app_id || "";
+    $("#oa-app-secret").value = "";
+    $("#oa-app-secret").placeholder = oa.app_secret ? "已配置（留空保持不变）" : "输入新值以修改";
+  } catch (err) {
+    toast("集成配置加载失败：" + err.message, "error");
+  }
+}
+
+async function saveIntegration(group) {
+  const isDingtalk = group === "dingtalk";
+  const values = isDingtalk
+    ? {
+        enabled: $("#dt-enabled").value.trim(),
+        app_key: $("#dt-app-key").value.trim(),
+        app_secret: $("#dt-app-secret").value,
+        agent_id: $("#dt-agent-id").value.trim(),
+      }
+    : {
+        enabled: $("#oa-enabled").value.trim(),
+        api_base: $("#oa-api-base").value.trim(),
+        app_id: $("#oa-app-id").value.trim(),
+        app_secret: $("#oa-app-secret").value,
+      };
+  try {
+    await apiFetch("/admin/integration", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ group: group, values: values }),
+    });
+    toast((isDingtalk ? "钉钉" : "泛微 OA") + "配置已保存", "success");
+    await loadIntegration();
+  } catch (err) {
+    toast("保存失败：" + err.message, "error");
+  }
+}
+
+async function testDingtalk() {
+  showIntegrationResult("dingtalk-result", true, "测试中…");
+  try {
+    const result = await apiFetch("/admin/integration/dingtalk/test", { method: "POST" });
+    showIntegrationResult("dingtalk-result", result.success, result.message);
+  } catch (err) {
+    showIntegrationResult("dingtalk-result", false, err.message);
+  }
+}
+
+async function testOA() {
+  showIntegrationResult("oa-result", true, "测试中…");
+  try {
+    const result = await apiFetch("/admin/config/test-connection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: "oa" }),
+    });
+    showIntegrationResult("oa-result", result.success, result.message);
+  } catch (err) {
+    showIntegrationResult("oa-result", false, err.message);
+  }
+}
+
+async function syncDingtalkUsers() {
+  if (!confirm("从钉钉通讯录同步人员？将按工号建立/更新本地账号。")) return;
+  try {
+    const result = await apiFetch("/admin/integration/dingtalk/sync-users", { method: "POST" });
+    toast(`同步完成：新建 ${result.created} · 更新 ${result.updated} · 共 ${result.total}`, "success");
+  } catch (err) {
+    toast("同步失败：" + err.message, "error");
+  }
+}
+
+async function sendDingtalkNotice() {
+  const userid = $("#dt-notice-user").value.trim();
+  const title = $("#dt-notice-title").value.trim() || "知识库通知";
+  const text = $("#dt-notice-text").value.trim();
+  if (!userid || !text) { toast("请填写 userid 与内容", "error"); return; }
+  try {
+    await apiFetch("/admin/integration/dingtalk/notice", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userids: [userid], title: title, text: text }),
+    });
+    toast("工作通知已发送", "success");
+  } catch (err) {
+    toast("发送失败：" + err.message, "error");
+  }
+}
+
+function bindIntegration() {
+  $("#dingtalk-save-btn").addEventListener("click", () => saveIntegration("dingtalk"));
+  $("#dingtalk-test-btn").addEventListener("click", testDingtalk);
+  $("#dingtalk-sync-btn").addEventListener("click", syncDingtalkUsers);
+  $("#dingtalk-notice-btn").addEventListener("click", sendDingtalkNotice);
+  $("#oa-save-btn").addEventListener("click", () => saveIntegration("oa"));
+  $("#oa-test-btn").addEventListener("click", testOA);
+  loadIntegration();
+}
+
 function bindAudits() {
   $("#audit-refresh-btn").addEventListener("click", loadAudits);
   $("#audit-action-filter").addEventListener("change", loadAudits);
@@ -424,4 +544,5 @@ document.addEventListener("DOMContentLoaded", () => {
   loadUsers();
   bindAudits();
   loadAudits();
+  bindIntegration();
 });

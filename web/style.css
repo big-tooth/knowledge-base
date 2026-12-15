@@ -704,6 +704,7 @@ input, textarea { font-family: inherit; color: inherit; }
   position: absolute;
   inset: 0;
   z-index: 5;
+  border-radius: 12px;
   display: flex;
   flex-wrap: wrap;
   align-content: space-around;
@@ -756,6 +757,7 @@ input, textarea { font-family: inherit; color: inherit; }
 }
 .preview-overlay[hidden] { display: none; }
 .preview-panel {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: min(1000px, 100%);

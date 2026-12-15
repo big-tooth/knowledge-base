@@ -156,6 +156,14 @@ UPDATE users SET permission_tags = '["valve"]' WHERE username = '某用户';
 - **审核流程**：知识卡片页签中管理员可「发布 / 驳回」；普通用户只能看到已发布卡片
 - 手动重新生成：`POST /api/documents/{id}/generate-cards`（管理员）
 
+### 4.2b OA 集成栏目（钉钉）
+
+管理后台「OA 集成」栏目独立管理集成连接（不再出现在通用配置分组）：
+
+- **钉钉区块**：AppKey / AppSecret（留空不修改）/ AgentId + 开关，支持「测试连接」（gettoken 实测）、「同步通讯录」（按工号=userid 建立/更新本地账号，组织字段联动）、「发送测试通知」（企业工作通知）
+- **泛微 OA 区块**：连接配置与测试，接口联调待企业侧资源
+- 钉钉 H5 免登接口 `POST /api/auth/dingtalk-login`：授权码换 userid → 按工号映射本地账号 → 签发登录态
+
 ### 4.2 安全与集成配置（后台全量可配）
 
 | 分组 | 配置 | 说明 |

@@ -60,6 +60,35 @@ def login(req: LoginRequest, db: Session = Depends(get_db)):
     )
 
 
+@router.post("/dingtalk-login", response_model=TokenResponse)
+def dingtalk_login(req: dict, db: Session = Depends(get_db)):
+    """钉钉 H5 免登：授权码换 userid（工号）→ 本地登录态"""
+    code = str(req.get("code") or "").strip()
+    if not code:
+        raise HTTPException(status_code=422, detail="code 必填")
+    from app.services.config_store import ConfigStore
+    from app.services.dingtalk import DingTalkError, DingTalkService
+
+    service = DingTalkService(settings=ConfigStore(db).get_settings())
+    try:
+        info = service.get_user_by_code(code)
+    except DingTalkError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    userid = info.get("userid")
+    user = db.query(User).filter(User.employee_no == userid).first()
+    if user is None:
+        raise HTTPException(status_code=401, detail="钉钉账号未同步到知识库，请先由管理员同步通讯录")
+    if not user.is_active:
+        raise HTTPException(status_code=403, detail="账号已禁用")
+    user.last_login = datetime.utcnow()
+    db.commit()
+    return TokenResponse(
+        access_token=auth_server.create_token(user.id, user.username, user.role.value),
+        role=user.role.value,
+        username=user.username,
+    )
+
+
 @router.get("/me", response_model=UserOut)
 def get_me(user: User = Depends(get_current_user)):
     return UserOut.model_validate(user)

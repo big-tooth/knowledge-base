@@ -4,8 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理后台 · 通用知识库</title>
-  <link rel="stylesheet" href="../style.css?v=20261215.18">
-  <link rel="stylesheet" href="style.css?v=20261215.18">
+  <link rel="stylesheet" href="../style.css?v=20261215.20">
+  <link rel="stylesheet" href="style.css?v=20261215.20">
 </head>
 <body>
   <div class="admin-app">
@@ -34,6 +34,12 @@
             <path d="M11 4.2a2.2 2.2 0 0 1 0 4.3M12.2 13c0-1.6-.6-2.7-1.6-3.4"/>
           </svg>
           用户管理
+        </button>
+        <button class="admin-nav-item" type="button" data-panel="integration">
+          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M2 5h12M2 8h12M2 11h12M5 2v12M11 2v12"/>
+          </svg>
+          OA 集成
         </button>
         <button class="admin-nav-item" type="button" data-panel="audits">
           <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6">
@@ -101,6 +107,81 @@
               </table>
               <div class="empty-hint" id="user-empty" hidden>暂无用户记录</div>
             </div>
+          </div>
+        </section>
+
+        <!-- OA 集成 -->
+        <section class="admin-panel" id="panel-integration">
+          <div class="admin-panel-head">
+            <div>
+              <h3>OA 集成</h3>
+              <p class="card-sub">钉钉与泛微 OA 连接配置；配置保存后立即生效，支持连接测试与通讯录同步</p>
+            </div>
+          </div>
+
+          <div class="config-group" data-config-group="dingtalk">
+            <div class="config-group-head">
+              <h3>钉钉</h3>
+              <div class="config-group-actions">
+                <button class="btn btn-outline btn-sm" type="button" id="dingtalk-test-btn">测试连接</button>
+                <button class="btn btn-outline btn-sm" type="button" id="dingtalk-sync-btn">同步通讯录</button>
+                <button class="btn btn-primary btn-sm" type="button" id="dingtalk-save-btn">保存配置</button>
+              </div>
+            </div>
+            <div class="test-result" id="dingtalk-result" hidden></div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">dingtalk_enabled</div><div class="config-desc">启用钉钉集成</div></div>
+              <div class="config-control"><input type="text" id="dt-enabled" placeholder="true / false"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">dingtalk_app_key</div><div class="config-desc">钉钉开放平台应用 AppKey</div></div>
+              <div class="config-control"><input type="text" id="dt-app-key"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">dingtalk_app_secret</div><div class="config-desc">AppSecret（留空不修改）</div></div>
+              <div class="config-control"><input type="password" id="dt-app-secret" placeholder="输入新值以修改"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">dingtalk_agent_id</div><div class="config-desc">企业内部应用 AgentId（工作通知用）</div></div>
+              <div class="config-control"><input type="text" id="dt-agent-id"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">发送测试通知</div><div class="config-desc">向指定钉钉 userid 推送工作通知</div></div>
+              <div class="config-control config-inline">
+                <input type="text" id="dt-notice-user" placeholder="userid（工号）" style="width:140px">
+                <input type="text" id="dt-notice-title" placeholder="标题" style="width:160px">
+                <input type="text" id="dt-notice-text" placeholder="内容" style="width:220px">
+                <button class="btn btn-outline btn-sm" type="button" id="dingtalk-notice-btn">发送</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-group" data-config-group="oa">
+            <div class="config-group-head">
+              <h3>泛微 OA</h3>
+              <div class="config-group-actions">
+                <button class="btn btn-outline btn-sm" type="button" id="oa-test-btn">测试连接</button>
+                <button class="btn btn-primary btn-sm" type="button" id="oa-save-btn">保存配置</button>
+              </div>
+            </div>
+            <div class="test-result" id="oa-result" hidden></div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">oa_enabled</div><div class="config-desc">启用泛微 OA 集成</div></div>
+              <div class="config-control"><input type="text" id="oa-enabled" placeholder="true / false"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">oa_api_base</div><div class="config-desc">泛微 E9 API 地址</div></div>
+              <div class="config-control"><input type="text" id="oa-api-base"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">oa_app_id</div><div class="config-desc">集成应用 AppID</div></div>
+              <div class="config-control"><input type="text" id="oa-app-id"></div>
+            </div>
+            <div class="config-row">
+              <div class="config-meta"><div class="config-label">oa_app_secret</div><div class="config-desc">AppSecret（留空不修改）</div></div>
+              <div class="config-control"><input type="password" id="oa-app-secret" placeholder="输入新值以修改"></div>
+            </div>
+            <div class="config-desc" style="padding:0 0 12px">接口联调（组织同步 / SSO / 审批流）待企业侧资源到位后启用</div>
           </div>
         </section>
 
