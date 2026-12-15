@@ -182,10 +182,10 @@ def quality_failed_ids(db: Session) -> set[int]:
 
 
 def searchable_document_ids(db: Session, user) -> list[int]:
-    """用户可检索的文档 ID：权限可见 且 最新质检未被排除"""
+    """用户可检索的文档 ID：权限可见 + query 操作开启 且 最新质检未被排除"""
     from app.services.permissions import visible_document_ids
 
-    allowed = visible_document_ids(db, user)
+    allowed = visible_document_ids(db, user, op="query")
     failed = quality_failed_ids(db)
     if allowed is None:
         allowed = [row.id for row in db.query(Document.id).all()]

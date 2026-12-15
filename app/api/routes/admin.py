@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_config_store, require_admin
 from app.database import get_db
-from app.models import User
+from app.models import User, UserRole
 from app.schemas import (
     ConfigBatchUpdate,
     ConfigItem,
@@ -12,6 +12,7 @@ from app.schemas import (
     ConnectionTestRequest,
     ConnectionTestResult,
     UserOut,
+    UserUpdate,
 )
 from app.services.config_store import ConfigStore
 
@@ -107,3 +108,32 @@ def test_connection(
 def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     users = db.query(User).order_by(User.id).all()
     return [UserOut.model_validate(u) for u in users]
+
+
+@router.put("/users/{user_id}", response_model=UserOut)
+def update_user(
+    user_id: int,
+    body: UserUpdate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """维护用户组织字段、文档域授权与权限标签（OA 组织同步的接口落点）"""
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    for field in ("employee_no", "department", "position"):
+        value = getattr(body, field)
+        if value is not None:
+            setattr(user, field, value)
+    if body.domain_access is not None:
+        user.domain_access = sorted({d.strip().lower() for d in body.domain_access if d.strip()})
+    if body.permission_tags is not None:
+        user.permission_tags = sorted({t.strip().lower() for t in body.permission_tags if t.strip()})
+    if body.role is not None:
+        try:
+            user.role = UserRole(body.role)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="role 仅支持 admin / user") from exc
+    db.commit()
+    db.refresh(user)
+    return UserOut.model_validate(user)

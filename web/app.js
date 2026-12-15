@@ -429,8 +429,13 @@ async function openDocPreview(id) {
       (doc ? doc.title : "文档") + (doc && doc.file_name ? " · " + doc.file_name : "");
     $("#preview-frame").src = previewObjectUrl;
     const dl = $("#preview-download");
-    dl.href = previewObjectUrl;
-    dl.setAttribute("download", (doc && doc.file_name) || "document.pdf");
+    if (doc && doc.can_download === false) {
+      dl.hidden = true;
+    } else {
+      dl.hidden = false;
+      dl.href = previewObjectUrl;
+      dl.setAttribute("download", (doc && doc.file_name) || "document.pdf");
+    }
     $("#preview-overlay").hidden = false;
     document.body.style.overflow = "hidden";
   } catch (err) {

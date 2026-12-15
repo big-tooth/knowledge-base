@@ -24,6 +24,9 @@ class DocumentOut(BaseModel):
     superseded_by_id: int | None = None
     quality_score: int | None = None
     quality_passed: bool | None = None
+    doc_domain: str = "iso"
+    ops_mask: dict | None = None
+    can_download: bool = True
     created_at: datetime
     updated_at: datetime
 

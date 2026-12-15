@@ -325,6 +325,9 @@ function renderUsers(users) {
       <tr>
         <td><span class="cell-title">${esc(u.username)}</span></td>
         <td>${esc(u.display_name || "—")}</td>
+        <td>${esc(u.employee_no || "—")}</td>
+        <td>${esc(u.department || "—")}</td>
+        <td>${esc(u.position || "—")}</td>
         <td><span class="role-badge ${isAdmin ? "admin" : "user"}">${isAdmin ? "管理员" : "普通用户"}</span></td>
         <td><span class="status-badge ${active ? "status-published" : "status-failed"}">${active ? "启用" : "停用"}</span></td>
         <td>${esc(formatTime(u.created_at))}</td>

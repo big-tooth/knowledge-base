@@ -11,7 +11,13 @@ from app.api.deps import get_current_user, get_storage, require_admin
 from app.database import get_db
 from app.models import Document, DocumentStatus, User
 from app.schemas import DocumentOut, DocumentUploadResponse
-from app.services.permissions import can_access, normalize_tags, visible_document_ids
+from app.services.permissions import (
+    can,
+    can_access_doc,
+    effective_ops,
+    normalize_tags,
+    visible_document_ids,
+)
 from app.services.quality import latest_report, latest_reports, run_quality_check
 from app.services.storage import StorageService
 from app.services.versioning import refresh_version_states
@@ -31,6 +37,9 @@ def _doc_to_out(doc: Document, report=None) -> DocumentOut:
         parse_error=doc.parse_error,
         version_state=doc.version_state or "current",
         superseded_by_id=doc.superseded_by_id,
+        doc_domain=doc.doc_domain or "iso",
+        ops_mask=doc.ops_mask,
+        can_download=effective_ops(doc).get("download", True),
         quality_score=report.score if report is not None else None,
         quality_passed=report.passed if report is not None else None,
         created_at=doc.created_at,
@@ -46,6 +55,8 @@ async def upload_document(
     version: str = Form(""),
     publish_date: str = Form(""),
     permission_tags: str = Form("{}"),
+    doc_domain: str = Form("iso"),
+    ops_mask: str = Form(""),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
     storage: StorageService = Depends(get_storage),
@@ -65,6 +76,13 @@ async def upload_document(
     file_path = storage.upload_file(file_data, file.filename or "upload.pdf")
 
     # 创建 Document 记录
+    parsed_ops = None
+    if ops_mask:
+        try:
+            parsed_ops = json.loads(ops_mask)
+        except json.JSONDecodeError as exc:
+            raise HTTPException(status_code=422, detail=f"ops_mask 不是有效 JSON: {exc}")
+
     doc = Document(
         title=title,
         standard_no=standard_no,
@@ -75,6 +93,8 @@ async def upload_document(
         file_size=len(file_data),
         status=DocumentStatus.UPLOADED,
         permission_tags=sorted(tags),
+        doc_domain=(doc_domain or "iso").strip().lower(),
+        ops_mask=parsed_ops,
     )
     db.add(doc)
     db.commit()
@@ -118,7 +138,7 @@ def get_document(
     user: User = Depends(get_current_user),
 ):
     doc = db.query(Document).filter(Document.id == doc_id).first()
-    if doc is None or not can_access(user, doc.permission_tags):
+    if doc is None or not can_access_doc(user, doc):
         raise HTTPException(status_code=404, detail="文档不存在")
     return _doc_to_out(doc, latest_report(db, doc.id))
 
@@ -131,7 +151,7 @@ def get_quality_report(
 ):
     """最新质检报告（评分/问题清单/自动标签）"""
     doc = db.query(Document).filter(Document.id == doc_id).first()
-    if doc is None or not can_access(user, doc.permission_tags):
+    if doc is None or not can(user, doc, "preview"):
         raise HTTPException(status_code=404, detail="文档不存在")
     report = latest_report(db, doc_id)
     if report is None:
@@ -190,7 +210,7 @@ def get_document_image(
     if not re.fullmatch(r"[\w.\-]+", image_name or ""):
         raise HTTPException(status_code=400, detail="非法图片名")
     doc = db.query(Document).filter(Document.id == doc_id).first()
-    if doc is None or not can_access(user, doc.permission_tags):
+    if doc is None or not can(user, doc, "download" if download else "preview"):
         raise HTTPException(status_code=404, detail="文档不存在")
     try:
         data = storage.download_file(f"parsed/{doc_id}/images/{image_name}")
@@ -212,7 +232,7 @@ def get_document_file(
     from urllib.parse import quote
 
     doc = db.query(Document).filter(Document.id == doc_id).first()
-    if doc is None or not can_access(user, doc.permission_tags):
+    if doc is None or not can_access_doc(user, doc):
         raise HTTPException(status_code=404, detail="文档不存在")
     try:
         data = storage.download_file(doc.file_path)

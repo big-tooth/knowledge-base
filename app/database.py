@@ -48,8 +48,14 @@ def _ensure_user_permission_column():
         try:
             for ddl in (
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS permission_tags JSON",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS employee_no VARCHAR(64)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS department VARCHAR(128)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(128)",
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS domain_access JSON",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS version_state VARCHAR(20) DEFAULT 'current'",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS superseded_by_id INTEGER",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS doc_domain VARCHAR(20) DEFAULT 'iso'",
+                "ALTER TABLE documents ADD COLUMN IF NOT EXISTS ops_mask JSON",
             ):
                 conn.execute(text(ddl))
             conn.commit()

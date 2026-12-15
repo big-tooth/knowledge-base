@@ -48,6 +48,13 @@ class Document(Base):
     superseded_by_id: Mapped[int | None] = mapped_column(
         Integer, nullable=True, comment="被哪个新版本替代（documents.id）"
     )
+    doc_domain: Mapped[str] = mapped_column(
+        String(20), default="iso", index=True,
+        comment="文档域: iso/admin_system/dept_rule",
+    )
+    ops_mask: Mapped[dict | None] = mapped_column(
+        JSON, nullable=True, comment="操作权限覆盖 {preview,query,download,edit}"
+    )
     permission_tags: Mapped[dict | None] = mapped_column(JSON, default=dict, comment="权限标签")
     metadata_: Mapped[dict | None] = mapped_column("metadata", JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
