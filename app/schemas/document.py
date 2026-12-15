@@ -22,6 +22,8 @@ class DocumentOut(BaseModel):
     parse_error: str | None = None
     version_state: str = "current"
     superseded_by_id: int | None = None
+    quality_score: int | None = None
+    quality_passed: bool | None = None
     created_at: datetime
     updated_at: datetime
 

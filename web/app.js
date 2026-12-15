@@ -325,6 +325,11 @@ function renderDocTable() {
         <td>
           ${statusBadgeHtml(doc.status, doc.parse_error)}
           ${versionBadgeHtml(doc.version_state)}
+          ${
+            doc.quality_score !== null && doc.quality_score !== undefined
+              ? `<span class="status-badge ${doc.quality_passed ? "status-published" : "status-failed"}" title="质检评分">质检 ${doc.quality_score}</span>`
+              : ""
+          }
           ${doc.superseded_by_id ? `<span class="parse-error-note" title="文档 ID ${esc(doc.superseded_by_id)}">已由新版本替代</span>` : ""}
           ${doc.status === "failed" && doc.parse_error ? `<span class="parse-error-note" title="${esc(doc.parse_error)}">${esc(doc.parse_error)}</span>` : ""}
         </td>
@@ -334,9 +339,12 @@ function renderDocTable() {
             <button class="btn btn-outline btn-sm" data-refresh-doc="${doc.id}">刷新</button>
             ${
               isAdmin()
-                ? doc.version_state === "obsolete"
-                  ? `<button class="btn btn-outline btn-sm" data-restore-doc="${doc.id}">恢复</button>`
-                  : `<button class="btn btn-outline btn-sm" data-obsolete-doc="${doc.id}">作废</button>`
+                ? `${
+                    doc.version_state === "obsolete"
+                      ? `<button class="btn btn-outline btn-sm" data-restore-doc="${doc.id}">恢复</button>`
+                      : `<button class="btn btn-outline btn-sm" data-obsolete-doc="${doc.id}">作废</button>`
+                  }
+                  <button class="btn btn-outline btn-sm" data-check-doc="${doc.id}">质检</button>`
                 : ""
             }
             <button class="btn btn-danger-ghost btn-sm" data-del-doc="${doc.id}">删除</button>
@@ -385,6 +393,20 @@ async function setDocumentVersionState(id, action) {
     await loadDocuments();
   } catch (err) {
     toast(`${label}失败：` + err.message, "error");
+  }
+}
+
+async function runQualityCheck(id) {
+  try {
+    const report = await apiFetch("/documents/" + id + "/quality-check", { method: "POST" });
+    const issues = (report.issues || []).map((i) => i.message).join("；");
+    toast(
+      `质检完成：${report.score} 分（${report.passed ? "通过" : "未通过"}）${issues ? "，" + issues : ""}`,
+      report.passed ? "success" : "error"
+    );
+    await loadDocuments();
+  } catch (err) {
+    toast("质检失败：" + err.message, "error");
   }
 }
 
@@ -881,6 +903,11 @@ function bindSidebarDocs() {
 
 function bindDocTable() {
   $("#doc-table-body").addEventListener("click", (e) => {
+    const check = e.target.closest("[data-check-doc]");
+    if (check) {
+      runQualityCheck(Number(check.dataset.checkDoc));
+      return;
+    }
     const obsolete = e.target.closest("[data-obsolete-doc]");
     if (obsolete) {
       setDocumentVersionState(Number(obsolete.dataset.obsoleteDoc), "obsolete");

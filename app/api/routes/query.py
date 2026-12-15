@@ -7,6 +7,7 @@ from app.api.deps import get_current_user
 from app.database import get_db
 from app.models import Conversation, Message, User
 from app.services.permissions import visible_document_ids
+from app.services.quality import searchable_document_ids
 from app.schemas import ChatMessage, QueryRequest, QueryResponse
 from app.services.retrieval import RetrievalService
 
@@ -48,7 +49,7 @@ def query(
         conversation_history=conversation_history,
         top_k=request.top_k,
         standard_filter=request.standard_filter,
-        document_ids=visible_document_ids(db, user),
+        document_ids=searchable_document_ids(db, user),
     )
 
     # 保存用户消息和助手回复

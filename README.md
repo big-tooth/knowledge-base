@@ -11,6 +11,7 @@
 - **向量检索**：语义检索 + 关键词混合重排（PostgreSQL 走 pgvector，MySQL 走应用层计算）
 - **智能问答**：基于标准条款的精准问答，答案自带引用出处（标准号、版本、条款号、页码）
 - **版本管理**：同一标准多版本归档，旧版自动标记「历史版本」并标注替代关系，支持作废/恢复管理
+- **知识质检**：入库自动质检（标准号/版本/内容占比/重复检测/时效性），评分 + 问题清单 + 自动分类标签，不通过自动「待修正」并排除出检索
 - **权限与角色**：JWT 认证，管理员 / 普通用户两级角色，首个注册用户自动成为管理员
 
 ## 技术栈
@@ -158,7 +159,7 @@ celery -A app.tasks.celery_app worker --loglevel=info
 │   ├── api/                 # API 路由（deps + routes）
 │   └── tasks/               # Celery 异步任务（celery_app + pipeline）
 ├── web/                     # 前端界面（login/index/admin）
-├── tests/                   # 单元测试（77 个）
+├── tests/                   # 单元测试（83 个）
 ├── scripts/                 # PowerShell + BAT 部署脚本
 ├── docs/                    # 项目文档
 ├── docker-compose.yml       # Docker 服务编排

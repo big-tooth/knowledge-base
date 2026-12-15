@@ -99,6 +99,11 @@ def process_document(self, document_id: int) -> dict:
 
         refresh_version_states(db, doc.standard_no)
 
+        # 知识质检：规则校验/重复检测/时效性/自动打标签，不通过标记待修正
+        from app.services.quality import run_quality_check
+
+        run_quality_check(db, document_id)
+
         logger.info("Document %s processed: %d chunks", document_id, len(chunks))
         return {
             "status": "success",

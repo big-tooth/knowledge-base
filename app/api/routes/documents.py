@@ -12,13 +12,14 @@ from app.database import get_db
 from app.models import Document, DocumentStatus, User
 from app.schemas import DocumentOut, DocumentUploadResponse
 from app.services.permissions import can_access, normalize_tags, visible_document_ids
+from app.services.quality import latest_report, latest_reports, run_quality_check
 from app.services.storage import StorageService
 from app.services.versioning import refresh_version_states
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
 
 
-def _doc_to_out(doc: Document) -> DocumentOut:
+def _doc_to_out(doc: Document, report=None) -> DocumentOut:
     return DocumentOut(
         id=doc.id,
         title=doc.title,
@@ -30,6 +31,8 @@ def _doc_to_out(doc: Document) -> DocumentOut:
         parse_error=doc.parse_error,
         version_state=doc.version_state or "current",
         superseded_by_id=doc.superseded_by_id,
+        quality_score=report.score if report is not None else None,
+        quality_passed=report.passed if report is not None else None,
         created_at=doc.created_at,
         updated_at=doc.updated_at,
     )
@@ -104,7 +107,8 @@ def list_documents(
     if status:
         query = query.filter(Document.status == status)
     docs = query.offset(skip).limit(limit).all()
-    return [_doc_to_out(d) for d in docs]
+    reports = latest_reports(db, [d.id for d in docs])
+    return [_doc_to_out(d, reports.get(d.id)) for d in docs]
 
 
 @router.get("/{doc_id}", response_model=DocumentOut)
@@ -116,7 +120,45 @@ def get_document(
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if doc is None or not can_access(user, doc.permission_tags):
         raise HTTPException(status_code=404, detail="文档不存在")
-    return _doc_to_out(doc)
+    return _doc_to_out(doc, latest_report(db, doc.id))
+
+
+@router.get("/{doc_id}/quality-report")
+def get_quality_report(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """最新质检报告（评分/问题清单/自动标签）"""
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None or not can_access(user, doc.permission_tags):
+        raise HTTPException(status_code=404, detail="文档不存在")
+    report = latest_report(db, doc_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="暂无质检报告")
+    meta = doc.metadata_ or {}
+    return {
+        "document_id": doc_id,
+        "passed": report.passed,
+        "score": report.score,
+        "issues": report.issues or [],
+        "category": meta.get("quality_category"),
+        "topic_tags": meta.get("topic_tags") or [],
+        "created_at": report.created_at,
+    }
+
+
+@router.post("/{doc_id}/quality-check")
+def trigger_quality_check(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """手动触发质检（管理员），返回最新报告"""
+    result = run_quality_check(db, doc_id)
+    if result is None:
+        raise HTTPException(status_code=404, detail="文档不存在")
+    return result
 
 
 @router.get("/{doc_id}/images/{image_name}")
