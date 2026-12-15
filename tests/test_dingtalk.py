@@ -1,4 +1,5 @@
 """钉钉集成测试（httpx.MockTransport）"""
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -54,11 +55,23 @@ def test_send_notice_and_code_exchange():
             return httpx.Response(200, json={"errcode": 0, "result": {"userid": "u1"}})
         return httpx.Response(200, json={"errcode": 0})
 
-    svc = DingTalkService(settings=_settings(), transport=httpx.MockTransport(handler))
+    bodies = []
+
+    def capture_handler(request):
+        if request.url.path.endswith("gettoken"):
+            return httpx.Response(200, json={"errcode": 0, "access_token": "t"})
+        if "getuserinfo" in request.url.path:
+            return httpx.Response(200, json={"errcode": 0, "result": {"userid": "u1"}})
+        bodies.append(json.loads(request.content.decode("utf-8")))
+        return httpx.Response(200, json={"errcode": 0})
+
+    svc = DingTalkService(settings=_settings(), transport=httpx.MockTransport(capture_handler))
     svc.send_work_notice(["u1"], "标题", "内容")
+    assert bodies[0].get("msgtype") == "markdown"  # 本服务网关契约：msgtype 平铺
+    assert "title" in (bodies[0].get("msgcontent") or {})
     info = svc.get_user_by_code("code123")
     assert info["userid"] == "u1"
-    assert any("asyncsend" in p for p, _ in seen)
+    assert bodies  # asyncsend 已实际调用
 
 
 def test_unconfigured_and_errors():

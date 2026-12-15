@@ -84,19 +84,29 @@ class DingTalkService:
             raise DingTalkError("未配置 AgentId")
         token = self.get_access_token()
         if markdown_url:
-            msg = {"msgtype": "action_card", "action_card": {"title": title, "markdown": text, "single_title": "查看详情", "single_url": markdown_url}}
-        else:
-            msg = {"msgtype": "markdown", "markdown": {"title": title, "text": text}}
-        payload = {"agent_id": self.agent_id, "userid_list": ",".join(userids), **msg}
-        resp = self._client.post(
-            f"{OAPI}/topapi/message/corpconversation/asyncsend",
-            params={"access_token": token},
-            json=payload,
-        )
-        data = self._safe_json(resp)
-        if data.get("errcode") not in (0, None):
-            raise DingTalkError(f"推送失败: {data}")
-        return data
+            text = text + f"\n\n[查看详情]({markdown_url})"
+        content = {"title": title, "text": text}
+        # 本服务网关契约：msgtype + msgcontent 平铺（实测确认）；兼容 msg 包裹与旧平铺
+        base = {"agent_id": self.agent_id, "userid_list": ",".join(userids)}
+        candidates = [
+            {**base, "msgtype": "markdown", "msgcontent": content},
+            {**base, "msg": {"msgtype": "markdown", "markdown": content}},
+            {**base, "msgtype": "markdown", "markdown": content},
+        ]
+        last: dict = {}
+        for payload in candidates:
+            resp = self._client.post(
+                f"{OAPI}/topapi/message/corpconversation/asyncsend",
+                params={"access_token": token},
+                json=payload,
+            )
+            data = self._safe_json(resp)
+            if data.get("errcode") in (0, None):
+                return data
+            last = data
+            if data.get("errcode") != 40:  # 仅参数缺失类错误时换一种消息体结构重试
+                break
+        raise DingTalkError(f"推送失败: {last}")
 
     def get_user_by_code(self, code: str) -> dict:
         """H5 免登：授权码换取 userid（免登码仅能用一次）"""
