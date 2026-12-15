@@ -4,13 +4,14 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_config_store, require_admin
 from app.database import get_db
-from app.models import User, UserRole
+from app.models import Department, User, UserRole
 from app.schemas import (
     ConfigBatchUpdate,
     ConfigItem,
     ConfigUpdate,
     ConnectionTestRequest,
     ConnectionTestResult,
+    UserCreate,
     UserOut,
     UserUpdate,
 )
@@ -313,6 +314,115 @@ def list_review_due(
     return {"document_ids": review_due_ids(db)}
 
 
+
+# ---------------- 部门管理 ----------------
+
+
+@router.get("/departments")
+def list_departments(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    """部门列表（含成员数），前端组树展示"""
+    from sqlalchemy import func
+
+    counts = dict(db.query(User.department_id, func.count(User.id)).group_by(User.department_id).all())
+    rows = db.query(Department).order_by(Department.sort_order, Department.id).all()
+    return [
+        {
+            "id": d.id, "name": d.name, "code": d.code, "parent_id": d.parent_id,
+            "description": d.description, "sort_order": d.sort_order,
+            "user_count": counts.get(d.id, 0),
+        }
+        for d in rows
+    ]
+
+
+@router.post("/departments")
+def create_department(
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """新建部门（code 唯一，parent_id 构建树）"""
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(status_code=422, detail="部门名称必填")
+    code = str(body.get("code") or "").strip() or None
+    if code and db.query(Department).filter(Department.code == code).first():
+        raise HTTPException(status_code=409, detail="部门编码已存在")
+    parent_id = body.get("parent_id")
+    if parent_id is not None and db.query(Department).filter(Department.id == parent_id).first() is None:
+        raise HTTPException(status_code=422, detail="上级部门不存在")
+    dept = Department(
+        name=name,
+        code=code,
+        parent_id=parent_id,
+        description=(body.get("description") or "").strip() or None,
+        sort_order=int(body.get("sort_order") or 0),
+    )
+    db.add(dept)
+    db.commit()
+    db.refresh(dept)
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "permission_change", "department", dept.id, {"name": name})
+    return {"id": dept.id, "name": dept.name, "code": dept.code, "parent_id": dept.parent_id}
+
+
+@router.put("/departments/{dept_id}")
+def update_department(
+    dept_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """更新部门（上级不允许指向自己或自己的下级）"""
+    dept = db.query(Department).filter(Department.id == dept_id).first()
+    if dept is None:
+        raise HTTPException(status_code=404, detail="部门不存在")
+    if "name" in body:
+        dept.name = str(body["name"]).strip() or dept.name
+    if "code" in body:
+        code = str(body["code"] or "").strip()
+        if code and db.query(Department).filter(Department.code == code, Department.id != dept_id).first():
+            raise HTTPException(status_code=409, detail="部门编码已存在")
+        dept.code = code or None
+    if "description" in body:
+        dept.description = str(body["description"] or "").strip() or None
+    if "sort_order" in body:
+        dept.sort_order = int(body["sort_order"] or 0)
+    if "parent_id" in body:
+        parent_id = body["parent_id"]
+        if parent_id is not None:
+            parent_id = int(parent_id)
+            if parent_id == dept_id:
+                raise HTTPException(status_code=422, detail="上级部门不能是自己")
+            cursor = db.query(Department).filter(Department.id == parent_id).first()
+            while cursor is not None:
+                if cursor.id == dept_id:
+                    raise HTTPException(status_code=422, detail="上级部门不能是自己的下级")
+                cursor = db.query(Department).filter(Department.id == cursor.parent_id).first() if cursor.parent_id else None
+        dept.parent_id = parent_id
+    db.commit()
+    return {"id": dept.id, "name": dept.name, "code": dept.code, "parent_id": dept.parent_id}
+
+
+@router.delete("/departments/{dept_id}")
+def delete_department(
+    dept_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """删除部门：存在子部门或成员时拒绝"""
+    dept = db.query(Department).filter(Department.id == dept_id).first()
+    if dept is None:
+        raise HTTPException(status_code=404, detail="部门不存在")
+    children = db.query(Department).filter(Department.parent_id == dept_id).count()
+    members = db.query(User).filter(User.department_id == dept_id).count()
+    if children or members:
+        raise HTTPException(status_code=409, detail=f"该部门下还有 {children} 个子部门、{members} 名成员，不能删除")
+    db.delete(dept)
+    db.commit()
+    return {"deleted": True, "id": dept_id}
+
 @router.get("/audit-logs")
 def list_audit_logs(
     action: str | None = None,
@@ -344,6 +454,92 @@ def list_audit_logs(
     ]
 
 
+
+# ---------------- 用户管理 ----------------
+
+
+@router.post("/users", response_model=UserOut)
+def create_user(
+    body: UserCreate,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """管理员创建用户"""
+    import re as _re
+
+    from app.services.auth import auth_server
+
+    if not _re.fullmatch(r"[a-zA-Z0-9_]{2,64}", body.username or ""):
+        raise HTTPException(status_code=422, detail="用户名需为 2-64 位字母/数字/下划线")
+    if not body.password or len(body.password) < 6:
+        raise HTTPException(status_code=422, detail="密码至少 6 位")
+    if db.query(User).filter(User.username == body.username).first():
+        raise HTTPException(status_code=409, detail="用户名已存在")
+    try:
+        role = UserRole(body.role)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="role 仅支持 admin / user") from exc
+    user = User(
+        username=body.username,
+        password_hash=auth_server.hash_password(body.password),
+        display_name=body.display_name,
+        role=role,
+        employee_no=body.employee_no,
+        department_id=body.department_id,
+        position=body.position,
+        permission_tags=sorted({t.strip().lower() for t in (body.permission_tags or []) if t.strip()}),
+        domain_access=sorted({d.strip().lower() for d in (body.domain_access or []) if d.strip()}),
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "permission_change", "user", user.id, {"action": "create", "username": user.username})
+    return UserOut.model_validate(user)
+
+
+@router.post("/users/{user_id}/reset-password")
+def reset_user_password(
+    user_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """重置用户密码"""
+    from app.services.auth import auth_server
+
+    password = str(body.get("password") or "")
+    if len(password) < 6:
+        raise HTTPException(status_code=422, detail="密码至少 6 位")
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.password_hash = auth_server.hash_password(password)
+    db.commit()
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "permission_change", "user", user_id, {"action": "reset_password"})
+    return {"reset": True, "user_id": user_id}
+
+
+@router.post("/users/{user_id}/toggle-active")
+def toggle_user_active(
+    user_id: int,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """启用/停用用户（停用后无法登录）"""
+    user = db.query(User).filter(User.id == user_id).first()
+    if user is None:
+        raise HTTPException(status_code=404, detail="用户不存在")
+    user.is_active = not user.is_active
+    db.commit()
+    from app.services.audit import record as audit_record
+
+    audit_record(db, admin.username, "permission_change", "user", user_id, {"action": "toggle_active", "is_active": user.is_active})
+    return UserOut.model_validate(user)
+
 @router.put("/users/{user_id}", response_model=UserOut)
 def update_user(
     user_id: int,
@@ -355,6 +551,10 @@ def update_user(
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise HTTPException(status_code=404, detail="用户不存在")
+    if body.department_id is not None:
+        if body.department_id and db.query(Department).filter(Department.id == body.department_id).first() is None:
+            raise HTTPException(status_code=422, detail="部门不存在")
+        user.department_id = body.department_id or None
     for field in ("employee_no", "department", "position"):
         value = getattr(body, field)
         if value is not None:

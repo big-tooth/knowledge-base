@@ -313,6 +313,8 @@ function formatTime(value) {
   return String(value).replace("T", " ").slice(0, 16);
 }
 
+let USERS = [];
+
 function renderUsers(users) {
   const tbody = $("#user-table-body");
   const empty = $("#user-empty");
@@ -326,12 +328,17 @@ function renderUsers(users) {
         <td><span class="cell-title">${esc(u.username)}</span></td>
         <td>${esc(u.display_name || "—")}</td>
         <td>${esc(u.employee_no || "—")}</td>
-        <td>${esc(u.department || "—")}</td>
+        <td>${esc(deptName(u.department_id) || u.department || "—")}</td>
         <td>${esc(u.position || "—")}</td>
         <td><span class="role-badge ${isAdmin ? "admin" : "user"}">${isAdmin ? "管理员" : "普通用户"}</span></td>
         <td><span class="status-badge ${active ? "status-published" : "status-failed"}">${active ? "启用" : "停用"}</span></td>
         <td>${esc(formatTime(u.created_at))}</td>
         <td>${esc(formatTime(u.last_login))}</td>
+        <td class="col-actions"><span class="row-actions">
+          <button class="btn btn-outline btn-sm" data-user-edit="${u.id}">编辑</button>
+          <button class="btn btn-outline btn-sm" data-user-reset="${u.id}">重置密码</button>
+          <button class="btn btn-outline btn-sm" data-user-toggle="${u.id}">${u.is_active ? "停用" : "启用"}</button>
+        </span></td>
       </tr>`;
     })
     .join("");
@@ -343,7 +350,8 @@ async function loadUsers() {
   tbody.innerHTML = `<tr><td colspan="6" class="table-loading">加载中…</td></tr>`;
   try {
     const data = await apiFetch("/admin/users");
-    renderUsers(Array.isArray(data) ? data : []);
+    USERS = Array.isArray(data) ? data : [];
+    renderUsers(USERS);
   } catch (err) {
     tbody.innerHTML = "";
     $("#user-empty").hidden = false;
@@ -354,6 +362,206 @@ async function loadUsers() {
 
 function bindUsers() {
   $("#user-refresh-btn").addEventListener("click", loadUsers);
+}
+
+
+/* ---------------- 部门管理 ---------------- */
+
+let DEPARTMENTS = [];
+let DEPT_EDIT_ID = null;
+let USER_EDIT_ID = null;
+
+function deptName(id) {
+  const d = DEPARTMENTS.find((x) => x.id === id);
+  return d ? d.name : "";
+}
+
+function fillDeptSelect(sel, selected) {
+  if (!sel) return;
+  sel.innerHTML = '<option value="">未分配</option>' + DEPARTMENTS
+    .map((d) => '<option value="' + d.id + '"' + (String(selected || "") === String(d.id) ? " selected" : "") + '>' + esc(d.name) + '</option>')
+    .join("");
+}
+
+async function loadDepartments() {
+  try {
+    DEPARTMENTS = (await apiFetch("/admin/departments")) || [];
+  } catch (e) { DEPARTMENTS = []; }
+  renderDepartments();
+}
+
+function renderDepartments() {
+  const tbody = $("#dept-table-body");
+  const empty = $("#dept-empty");
+  if (!tbody) return;
+  empty.hidden = DEPARTMENTS.length > 0;
+  const depth = (d) => {
+    let n = 0;
+    let cur = d;
+    while (cur && cur.parent_id) {
+      n += 1;
+      cur = DEPARTMENTS.find((x) => x.id === cur.parent_id);
+    }
+    return n;
+  };
+  tbody.innerHTML = DEPARTMENTS
+    .map((d) => {
+      return '<tr>' +
+        '<td><span class="cell-title">' + "　".repeat(depth(d)) + esc(d.name) + '</span></td>' +
+        '<td>' + esc(d.code || "—") + '</td>' +
+        '<td>' + esc(deptName(d.parent_id) || "—") + '</td>' +
+        '<td>' + (d.user_count ?? 0) + '</td>' +
+        '<td>' + (d.sort_order ?? 0) + '</td>' +
+        '<td class="col-actions"><span class="row-actions">' +
+          '<button class="btn btn-outline btn-sm" data-dept-edit="' + d.id + '">编辑</button>' +
+          '<button class="btn btn-danger-ghost btn-sm" data-dept-del="' + d.id + '">删除</button>' +
+        '</span></td></tr>';
+    })
+    .join("");
+}
+
+function openDeptModal(dept) {
+  DEPT_EDIT_ID = dept ? dept.id : null;
+  $("#dept-modal-title").textContent = dept ? "编辑部门" : "新建部门";
+  $("#dm-name").value = dept ? dept.name : "";
+  $("#dm-code").value = (dept && dept.code) || "";
+  $("#dm-sort").value = (dept && dept.sort_order) || 0;
+  $("#dm-desc").value = (dept && dept.description) || "";
+  const parentSel = $("#dm-parent");
+  parentSel.innerHTML = '<option value="">无（顶级）</option>' + DEPARTMENTS
+    .filter((d) => !dept || d.id !== dept.id)
+    .map((d) => '<option value="' + d.id + '"' + (dept && String(dept.parent_id) === String(d.id) ? " selected" : "") + '>' + esc(d.name) + '</option>')
+    .join("");
+  $("#dept-modal").hidden = false;
+}
+
+async function saveDept() {
+  const body = {
+    name: $("#dm-name").value.trim(),
+    code: $("#dm-code").value.trim(),
+    parent_id: $("#dm-parent").value ? Number($("#dm-parent").value) : null,
+    sort_order: Number($("#dm-sort").value || 0),
+    description: $("#dm-desc").value.trim(),
+  };
+  if (!body.name) { toast("请填写部门名称", "error"); return; }
+  try {
+    if (DEPT_EDIT_ID) {
+      await apiFetch("/admin/departments/" + DEPT_EDIT_ID, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    } else {
+      await apiFetch("/admin/departments", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    }
+    $("#dept-modal").hidden = true;
+    toast("部门已保存", "success");
+    await loadDepartments();
+  } catch (err) {
+    toast("保存失败：" + err.message, "error");
+  }
+}
+
+async function deleteDept(id) {
+  const d = DEPARTMENTS.find((x) => x.id === id);
+  if (!confirm(`确定删除部门「${d ? d.name : id}」？`)) return;
+  try {
+    await apiFetch("/admin/departments/" + id, { method: "DELETE" });
+    toast("部门已删除", "success");
+    await loadDepartments();
+  } catch (err) {
+    toast("删除失败：" + err.message, "error");
+  }
+}
+
+/* ---------------- 用户管理 v2 ---------------- */
+
+function openUserModal(user) {
+  USER_EDIT_ID = user ? user.id : null;
+  $("#user-modal-title").textContent = user ? "编辑用户" : "新建用户";
+  $("#um-username").value = user ? user.username : "";
+  $("#um-username").disabled = !!user;
+  $("#um-password").value = "";
+  $("#um-password").placeholder = user ? "留空不修改" : "至少 6 位";
+  $("#um-display-name").value = (user && user.display_name) || "";
+  $("#um-role").value = (user && user.role) || "user";
+  $("#um-employee-no").value = (user && user.employee_no) || "";
+  $("#um-position").value = (user && user.position) || "";
+  $("#um-domains").value = ((user && user.domain_access) || []).join(",");
+  fillDeptSelect($("#um-department"), user && user.department_id);
+  $("#user-modal").hidden = false;
+}
+
+async function saveUser() {
+  const domains = $("#um-domains").value.split(",").map((s) => s.trim()).filter(Boolean);
+  const common = {
+    display_name: $("#um-display-name").value.trim() || null,
+    role: $("#um-role").value,
+    employee_no: $("#um-employee-no").value.trim() || null,
+    department_id: $("#um-department").value ? Number($("#um-department").value) : null,
+    position: $("#um-position").value.trim() || null,
+    domain_access: domains,
+  };
+  try {
+    if (USER_EDIT_ID) {
+      const body = { ...common };
+      const pwd = $("#um-password").value;
+      await apiFetch("/admin/users/" + USER_EDIT_ID, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (pwd) await apiFetch("/admin/users/" + USER_EDIT_ID + "/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pwd }) });
+    } else {
+      await apiFetch("/admin/users", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...common, username: $("#um-username").value.trim(), password: $("#um-password").value }),
+      });
+    }
+    $("#user-modal").hidden = true;
+    toast("用户已保存", "success");
+    await loadUsers();
+  } catch (err) {
+    toast("保存失败：" + err.message, "error");
+  }
+}
+
+async function resetUserPassword(id) {
+  const pwd = prompt("输入新密码（至少 6 位）：");
+  if (pwd === null) return;
+  try {
+    await apiFetch("/admin/users/" + id + "/reset-password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ password: pwd }) });
+    toast("密码已重置", "success");
+  } catch (err) {
+    toast("重置失败：" + err.message, "error");
+  }
+}
+
+async function toggleUserActive(id) {
+  try {
+    const updated = await apiFetch("/admin/users/" + id + "/toggle-active", { method: "POST" });
+    toast(updated.is_active ? "用户已启用" : "用户已停用", "success");
+    await loadUsers();
+  } catch (err) {
+    toast("操作失败：" + err.message, "error");
+  }
+}
+
+function bindUserManagement() {
+  $("#user-create-btn").addEventListener("click", () => openUserModal(null));
+  $("#user-modal-close").addEventListener("click", () => ($("#user-modal").hidden = true));
+  $("#user-modal-save").addEventListener("click", saveUser);
+  $("#dept-create-btn").addEventListener("click", () => openDeptModal(null));
+  $("#dept-modal-close").addEventListener("click", () => ($("#dept-modal").hidden = true));
+  $("#dept-modal-save").addEventListener("click", saveDept);
+  $("#user-table-body").addEventListener("click", (e) => {
+    const edit = e.target.closest("[data-user-edit]");
+    if (edit) { openUserModal(USERS.find((u) => u.id === Number(edit.dataset.userEdit))); return; }
+    const reset = e.target.closest("[data-user-reset]");
+    if (reset) { resetUserPassword(Number(reset.dataset.userReset)); return; }
+    const toggle = e.target.closest("[data-user-toggle]");
+    if (toggle) toggleUserActive(Number(toggle.dataset.userToggle));
+  });
+  $("#dept-table-body").addEventListener("click", (e) => {
+    const edit = e.target.closest("[data-dept-edit]");
+    if (edit) { openDeptModal(DEPARTMENTS.find((d) => d.id === Number(edit.dataset.deptEdit))); return; }
+    const del = e.target.closest("[data-dept-del]");
+    if (del) deleteDept(Number(del.dataset.deptDel));
+  });
+  loadDepartments();
 }
 
 /* ---------------- 审计日志 ---------------- */
@@ -545,4 +753,5 @@ document.addEventListener("DOMContentLoaded", () => {
   bindAudits();
   loadAudits();
   bindIntegration();
+  bindUserManagement();
 });

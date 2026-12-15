@@ -84,7 +84,28 @@
               <h3>用户管理</h3>
               <p class="card-sub">查看系统用户、角色、状态与登录记录</p>
             </div>
-            <button class="btn btn-outline btn-sm" type="button" id="user-refresh-btn">刷新</button>
+            <div class="config-group-actions">
+              <button class="btn btn-outline btn-sm" type="button" id="user-refresh-btn">刷新</button>
+              <button class="btn btn-primary btn-sm" type="button" id="user-create-btn">新建用户</button>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom:16px">
+            <div class="config-group-head">
+              <h3>部门管理</h3>
+              <div class="config-group-actions">
+                <button class="btn btn-primary btn-sm" type="button" id="dept-create-btn">新建部门</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="doc-table" id="dept-table">
+                <thead>
+                  <tr><th>部门名称</th><th>编码</th><th>上级部门</th><th>成员数</th><th>排序</th><th>操作</th></tr>
+                </thead>
+                <tbody id="dept-table-body"></tbody>
+              </table>
+              <div class="empty-hint" id="dept-empty" hidden>暂无部门，点「新建部门」创建</div>
+            </div>
           </div>
 
           <div class="card">
@@ -101,6 +122,7 @@
                     <th>状态</th>
                     <th>创建时间</th>
                     <th>最后登录</th>
+                    <th>操作</th>
                   </tr>
                 </thead>
                 <tbody id="user-table-body"></tbody>
@@ -232,6 +254,50 @@
           </div>
         </section>
       </main>
+    </div>
+  </div>
+
+  <!-- 用户编辑弹层 -->
+  <div class="preview-overlay" id="user-modal" hidden>
+    <div class="preview-panel" style="width:560px;height:auto;max-height:88vh;overflow:auto">
+      <div class="preview-bar">
+        <span class="preview-title" id="user-modal-title">新建用户</span>
+        <div class="preview-actions">
+          <button class="btn btn-ghost btn-sm" id="user-modal-close" type="button">取消</button>
+          <button class="btn btn-primary btn-sm" id="user-modal-save" type="button">保存</button>
+        </div>
+      </div>
+      <div style="padding:12px 20px 20px">
+        <div class="config-row"><div class="config-meta"><div class="config-label">用户名</div></div><div class="config-control"><input id="um-username" placeholder="2-64 位字母/数字/下划线"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">密码</div><div class="config-desc">编辑时留空不修改</div></div><div class="config-control"><input id="um-password" type="password" placeholder="至少 6 位"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">显示名称</div></div><div class="config-control"><input id="um-display-name"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">角色</div></div><div class="config-control"><select id="um-role"><option value="user">普通用户</option><option value="admin">管理员</option></select></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">工号</div></div><div class="config-control"><input id="um-employee-no"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">部门</div></div><div class="config-control"><select id="um-department"><option value="">未分配</option></select></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">岗位</div></div><div class="config-control"><input id="um-position"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">文档域授权</div><div class="config-desc">逗号分隔，留空=全部域</div></div><div class="config-control"><input id="um-domains" placeholder="iso,admin_system"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">权限标签</div><div class="config-desc">逗号分隔，与文档标签交集可见</div></div><div class="config-control"><input id="um-tags" placeholder="valve,energy"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 部门编辑弹层 -->
+  <div class="preview-overlay" id="dept-modal" hidden>
+    <div class="preview-panel" style="width:480px;height:auto;max-height:80vh;overflow:auto">
+      <div class="preview-bar">
+        <span class="preview-title" id="dept-modal-title">新建部门</span>
+        <div class="preview-actions">
+          <button class="btn btn-ghost btn-sm" id="dept-modal-close" type="button">取消</button>
+          <button class="btn btn-primary btn-sm" id="dept-modal-save" type="button">保存</button>
+        </div>
+      </div>
+      <div style="padding:12px 20px 20px">
+        <div class="config-row"><div class="config-meta"><div class="config-label">部门名称</div></div><div class="config-control"><input id="dm-name"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">部门编码</div><div class="config-desc">唯一，OA 同步主键</div></div><div class="config-control"><input id="dm-code"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">上级部门</div></div><div class="config-control"><select id="dm-parent"><option value="">无（顶级）</option></select></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">排序</div></div><div class="config-control"><input id="dm-sort" value="0"></div></div>
+        <div class="config-row"><div class="config-meta"><div class="config-label">描述</div></div><div class="config-control"><input id="dm-desc"></div></div>
+      </div>
     </div>
   </div>
 

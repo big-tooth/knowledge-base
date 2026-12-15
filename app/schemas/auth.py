@@ -28,6 +28,7 @@ class UserOut(BaseModel):
     role: str
     employee_no: str | None = None
     department: str | None = None
+    department_id: int | None = None
     position: str | None = None
     domain_access: list[str] | None = None
     is_active: bool
@@ -37,11 +38,26 @@ class UserOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class UserCreate(BaseModel):
+    """管理员创建用户"""
+
+    username: str
+    password: str
+    display_name: str | None = None
+    role: str = "user"
+    employee_no: str | None = None
+    department_id: int | None = None
+    position: str | None = None
+    permission_tags: list[str] | None = None
+    domain_access: list[str] | None = None
+
+
 class UserUpdate(BaseModel):
     """管理员维护用户组织信息与访问范围（OA 同步的本地落点）"""
 
     employee_no: str | None = None
     department: str | None = None
+    department_id: int | None = None
     position: str | None = None
     domain_access: list[str] | None = None
     permission_tags: list[str] | None = None
