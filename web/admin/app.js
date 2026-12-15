@@ -1,0 +1,366 @@
+/* ============================================================
+   通用知识库 — 管理员后台逻辑（原生 JS，无框架）
+   API 基础地址：/api（相对路径）
+   ============================================================ */
+"use strict";
+
+const API_BASE = "/api";
+
+/* ---------------- 认证 Token 管理 ---------------- */
+
+function getAuthHeaders() {
+  return { Authorization: "Bearer " + localStorage.getItem("auth_token") };
+}
+
+function clearAuth() {
+  localStorage.removeItem("auth_token");
+  localStorage.removeItem("user_role");
+  localStorage.removeItem("username");
+}
+
+function handleAuthError(resp) {
+  if (resp && resp.status === 401) {
+    clearAuth();
+    location.href = "../login.html";
+    return true;
+  }
+  return false;
+}
+
+function logout() {
+  localStorage.clear();
+  location.href = "../login.html";
+}
+
+function ensureAdmin() {
+  if (!localStorage.getItem("auth_token")) {
+    location.href = "../login.html";
+    return false;
+  }
+  if (localStorage.getItem("user_role") !== "admin") {
+    location.href = "../index.html";
+    return false;
+  }
+  const nameEl = document.getElementById("admin-username");
+  if (nameEl) nameEl.textContent = localStorage.getItem("username") || "admin";
+  return true;
+}
+
+/* ---------------- 工具函数 ---------------- */
+
+function $(sel) {
+  return document.querySelector(sel);
+}
+
+function esc(str) {
+  if (str === null || str === undefined) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+let toastTimer = null;
+function toast(msg, type) {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.className = "toast" + (type ? " " + type : "");
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.hidden = true;
+  }, 2600);
+}
+
+async function apiFetch(path, options) {
+  const opts = options || {};
+  const headers = Object.assign({}, opts.headers || {}, getAuthHeaders());
+  const resp = await fetch(API_BASE + path, Object.assign({}, opts, { headers: headers }));
+  if (handleAuthError(resp)) {
+    throw new Error("登录已过期，请重新登录");
+  }
+  if (!resp.ok) {
+    let detail = "";
+    try {
+      const data = await resp.json();
+      detail = data.detail || data.message || "";
+      if (Array.isArray(detail)) {
+        detail = detail
+          .map((d) => (d && d.msg ? d.msg : JSON.stringify(d)))
+          .join("；");
+      } else if (detail && typeof detail !== "string") {
+        detail = JSON.stringify(detail);
+      }
+    } catch (e) {
+      detail = resp.statusText;
+    }
+    throw new Error("HTTP " + resp.status + (detail ? "：" + detail : ""));
+  }
+  if (resp.status === 204) return null;
+  try {
+    return await resp.json();
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ---------------- 状态定义 ---------------- */
+
+const CATEGORY_ORDER = ["LLM", "Embedding", "Parser", "Retrieval"];
+const TESTABLE_PROVIDERS = { llm: "LLM", embedding: "Embedding", mineru: "MinerU" };
+let configItems = [];
+
+/* ---------------- Tab 切换 ---------------- */
+
+function switchPanel(name) {
+  document.querySelectorAll(".admin-nav-item").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.panel === name);
+  });
+  document.querySelectorAll(".admin-panel").forEach((panel) => {
+    panel.classList.toggle("active", panel.id === "panel-" + name);
+  });
+}
+
+function bindNav() {
+  document.querySelectorAll(".admin-nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => switchPanel(btn.dataset.panel));
+  });
+}
+
+/* ---------------- 系统配置 ---------------- */
+
+function renderConfigRow(item) {
+  const secret = !!item.is_secret;
+  const input = secret
+    ? `<input type="password" data-config-input="${esc(item.key)}" data-secret="1"
+         value="" placeholder="输入新值以修改" autocomplete="new-password">`
+    : `<input type="text" data-config-input="${esc(item.key)}" data-secret="0"
+         value="${esc(item.value)}" placeholder="—">`;
+  const hint = secret ? `<div class="secret-hint">当前值 ****</div>` : "";
+  return `
+    <div class="config-row" data-config-key="${esc(item.key)}">
+      <div class="config-meta">
+        <div class="config-label">${esc(item.key)}</div>
+        ${item.description ? `<div class="config-desc">${esc(item.description)}</div>` : ""}
+      </div>
+      <div class="config-control">${input}${hint}</div>
+    </div>`;
+}
+
+function renderConfig() {
+  const wrap = $("#config-groups");
+  const empty = $("#config-empty");
+  if (!configItems.length) {
+    wrap.innerHTML = "";
+    empty.hidden = false;
+    return;
+  }
+  empty.hidden = true;
+
+  const groups = new Map();
+  configItems.forEach((item) => {
+    const cat = item.category || "其他";
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push(item);
+  });
+
+  const cats = Array.from(groups.keys()).sort((a, b) => {
+    const ia = CATEGORY_ORDER.indexOf(a);
+    const ib = CATEGORY_ORDER.indexOf(b);
+    return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+  });
+
+  wrap.innerHTML = cats
+    .map(
+      (cat) => {
+        const provider = (cat || "").toLowerCase();
+        const testable = !!TESTABLE_PROVIDERS[provider];
+        return `
+      <div class="config-group" data-config-group="${esc(cat)}">
+        <div class="config-group-head">
+          <h3>${esc(cat)}</h3>
+          <span class="config-group-count">${groups.get(cat).length} 项</span>
+          <div class="config-group-actions">
+            ${
+              testable
+                ? `<button class="btn btn-outline btn-sm" type="button" data-test-provider="${esc(provider)}">测试连接</button>`
+                : ""
+            }
+            <button class="btn btn-primary btn-sm" type="button" data-save-group="${esc(cat)}">保存</button>
+          </div>
+        </div>
+        ${testable ? `<div class="test-result" id="test-result-${esc(provider)}" hidden></div>` : ""}
+        ${groups.get(cat).map(renderConfigRow).join("")}
+      </div>`;
+      }
+    )
+    .join("");
+}
+
+async function loadConfig() {
+  const empty = $("#config-empty");
+  empty.hidden = false;
+  empty.textContent = "加载中…";
+  try {
+    const data = await apiFetch("/admin/config");
+    configItems = Array.isArray(data) ? data : [];
+    renderConfig();
+  } catch (err) {
+    configItems = [];
+    renderConfig();
+    $("#config-empty").textContent = "配置加载失败：" + err.message;
+    toast("配置加载失败：" + err.message, "error");
+  }
+}
+
+async function saveConfigGroup(cat) {
+  const items = collectGroupValues(cat);
+  if (!Object.keys(items).length) {
+    toast("该区块没有可保存的配置项", "error");
+    return;
+  }
+  const btn = Array.from(document.querySelectorAll("[data-save-group]")).find(
+    (b) => b.dataset.saveGroup === cat
+  );
+  const count = Object.keys(items).length;
+  btn.disabled = true;
+  try {
+    await apiFetch("/admin/config", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: items }),
+    });
+    toast("已保存 " + cat + " 区块（" + count + " 项）", "success");
+    await loadConfig();
+  } catch (err) {
+    toast("保存失败：" + err.message, "error");
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function bindConfig() {
+  $("#config-groups").addEventListener("click", (e) => {
+    const saveBtn = e.target.closest("[data-save-group]");
+    if (saveBtn) saveConfigGroup(saveBtn.dataset.saveGroup);
+    const testBtn = e.target.closest("[data-test-provider]");
+    if (testBtn) runConnectionTest(testBtn.dataset.testProvider);
+  });
+}
+
+/* ---------------- 模型连接测试 ---------------- */
+
+function collectGroupValues(provider) {
+  const group = Array.from(document.querySelectorAll(".config-group")).find(
+    (el) => (el.dataset.configGroup || "").toLowerCase() === provider
+  );
+  if (!group) return {};
+  const values = {};
+  group.querySelectorAll("[data-config-input]").forEach((input) => {
+    const key = input.dataset.configInput;
+    if (input.dataset.secret === "1") {
+      // 密钥留空表示沿用已保存值
+      if (input.value) values[key] = input.value;
+    } else {
+      values[key] = input.value;
+    }
+  });
+  return values;
+}
+
+async function runConnectionTest(provider) {
+  const btn = Array.from(document.querySelectorAll("[data-test-provider]")).find(
+    (b) => b.dataset.testProvider === provider
+  );
+  const resultEl = document.getElementById("test-result-" + provider);
+  const values = collectGroupValues(provider);
+  if (btn) btn.disabled = true;
+  if (resultEl) {
+    resultEl.hidden = false;
+    resultEl.className = "test-result testing";
+    resultEl.textContent = "测试中…";
+  }
+  try {
+    const data = await apiFetch("/admin/config/test-connection", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ provider: provider, values: values }),
+    });
+    const ok = !!(data && data.success);
+    const msg = (data && data.message) || (ok ? "连接成功" : "连接失败");
+    if (resultEl) {
+      resultEl.className = "test-result " + (ok ? "ok" : "fail");
+      resultEl.textContent = (ok ? "✓ " : "✗ ") + msg;
+    }
+    toast(msg, ok ? "success" : "error");
+  } catch (err) {
+    if (resultEl) {
+      resultEl.className = "test-result fail";
+      resultEl.textContent = "✗ 测试失败：" + err.message;
+    }
+    toast("连接测试失败：" + err.message, "error");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+/* ---------------- 用户管理 ---------------- */
+
+function formatTime(value) {
+  if (!value) return "—";
+  return String(value).replace("T", " ").slice(0, 16);
+}
+
+function renderUsers(users) {
+  const tbody = $("#user-table-body");
+  const empty = $("#user-empty");
+  empty.hidden = users.length > 0;
+  tbody.innerHTML = users
+    .map((u) => {
+      const isAdmin = u.role === "admin";
+      const active = !!u.is_active;
+      return `
+      <tr>
+        <td><span class="cell-title">${esc(u.username)}</span></td>
+        <td>${esc(u.display_name || "—")}</td>
+        <td><span class="role-badge ${isAdmin ? "admin" : "user"}">${isAdmin ? "管理员" : "普通用户"}</span></td>
+        <td><span class="status-badge ${active ? "status-published" : "status-failed"}">${active ? "启用" : "停用"}</span></td>
+        <td>${esc(formatTime(u.created_at))}</td>
+        <td>${esc(formatTime(u.last_login))}</td>
+      </tr>`;
+    })
+    .join("");
+}
+
+async function loadUsers() {
+  const tbody = $("#user-table-body");
+  $("#user-empty").hidden = true;
+  tbody.innerHTML = `<tr><td colspan="6" class="table-loading">加载中…</td></tr>`;
+  try {
+    const data = await apiFetch("/admin/users");
+    renderUsers(Array.isArray(data) ? data : []);
+  } catch (err) {
+    tbody.innerHTML = "";
+    $("#user-empty").hidden = false;
+    $("#user-empty").textContent = "用户列表加载失败：" + err.message;
+    toast("用户列表加载失败：" + err.message, "error");
+  }
+}
+
+function bindUsers() {
+  $("#user-refresh-btn").addEventListener("click", loadUsers);
+}
+
+/* ---------------- 初始化 ---------------- */
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!ensureAdmin()) return;
+  bindNav();
+  bindConfig();
+  bindUsers();
+  $("#admin-logout-btn").addEventListener("click", logout);
+  loadConfig();
+  loadUsers();
+});

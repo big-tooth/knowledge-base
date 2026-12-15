@@ -1,0 +1,109 @@
+"""管理端路由: 系统配置 CRUD、用户列表"""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_config_store, require_admin
+from app.database import get_db
+from app.models import User
+from app.schemas import (
+    ConfigBatchUpdate,
+    ConfigItem,
+    ConfigUpdate,
+    ConnectionTestRequest,
+    ConnectionTestResult,
+    UserOut,
+)
+from app.services.config_store import ConfigStore
+
+router = APIRouter(prefix="/api/admin", tags=["admin"])
+
+SECRET_MASK = "****"
+
+
+def _to_config_item(cfg: dict) -> ConfigItem:
+    value = SECRET_MASK if cfg["is_secret"] else cfg["value"]
+    return ConfigItem(
+        key=cfg["key"],
+        value=value,
+        category=cfg["category"],
+        description=cfg["description"],
+        is_secret=cfg["is_secret"],
+    )
+
+
+def _find_config(store: ConfigStore, key: str) -> ConfigItem:
+    for item in store.get_all():
+        if item["key"] == key:
+            return _to_config_item(item)
+    raise HTTPException(status_code=404, detail=f"配置项不存在: {key}")
+
+
+@router.get("/config", response_model=list[ConfigItem])
+def list_configs(
+    store: ConfigStore = Depends(get_config_store),
+    admin: User = Depends(require_admin),
+):
+    return [_to_config_item(item) for item in store.get_all()]
+
+
+@router.put("/config/{key}", response_model=ConfigItem)
+def update_config(
+    key: str,
+    body: ConfigUpdate,
+    store: ConfigStore = Depends(get_config_store),
+    admin: User = Depends(require_admin),
+):
+    store.set(key, body.value)
+    return _find_config(store, key)
+
+
+@router.put("/config")
+def update_config_batch(
+    body: ConfigBatchUpdate,
+    store: ConfigStore = Depends(get_config_store),
+    admin: User = Depends(require_admin),
+):
+    store.set_batch(body.items)
+    return {"updated": len(body.items)}
+
+
+@router.post("/config/test-connection", response_model=ConnectionTestResult)
+def test_connection(
+    body: ConnectionTestRequest,
+    store: ConfigStore = Depends(get_config_store),
+    admin: User = Depends(require_admin),
+):
+    """模型配置连接测试：按当前配置实测 LLM / Embedding 连通性。
+
+    body.values 中的键值会临时覆盖已保存配置（便于保存前先验证），
+    实测内容包括 API 地址、API Key 与模型名；Embedding 还会校验向量维度。
+    """
+    provider = (body.provider or "").strip().lower()
+    if provider not in ("llm", "embedding", "mineru"):
+        raise HTTPException(status_code=422, detail="provider 仅支持 llm / embedding / mineru")
+
+    try:
+        settings = store.get_settings(overrides=body.values)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    if provider == "llm":
+        from app.services.llm import LLMService
+
+        result = LLMService(settings=settings).test_connection()
+    elif provider == "embedding":
+        from app.services.embedding import EmbeddingService
+
+        result = EmbeddingService(settings=settings).test_connection()
+    else:
+        from app.services.mineru_api import MinerUApiService
+
+        result = MinerUApiService(settings=settings).test_connection()
+
+    return ConnectionTestResult(provider=provider, **result)
+
+
+@router.get("/users", response_model=list[UserOut])
+def list_users(db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+    users = db.query(User).order_by(User.id).all()
+    return [UserOut.model_validate(u) for u in users]

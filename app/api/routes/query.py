@@ -1,0 +1,96 @@
+"""智能问答路由: 提问、会话历史"""
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_retrieval_service
+from app.api.deps import get_current_user
+from app.database import get_db
+from app.models import Conversation, Message, User
+from app.services.permissions import visible_document_ids
+from app.schemas import ChatMessage, QueryRequest, QueryResponse
+from app.services.retrieval import RetrievalService
+
+router = APIRouter(prefix="/api", tags=["query"])
+
+
+@router.post("/query", response_model=QueryResponse)
+def query(
+    request: QueryRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    retrieval_service: RetrievalService = Depends(get_retrieval_service),
+):
+    # 获取或创建会话
+    if request.conversation_id:
+        conv = db.query(Conversation).filter(Conversation.id == request.conversation_id).first()
+        if conv is None:
+            raise HTTPException(status_code=404, detail="会话不存在")
+    else:
+        conv = Conversation(user_id=request.user_id, title=request.question[:100])
+        db.add(conv)
+        db.commit()
+        db.refresh(conv)
+
+    # 获取会话历史
+    history_msgs = (
+        db.query(Message)
+        .filter(Message.conversation_id == conv.id)
+        .order_by(Message.created_at)
+        .all()
+    )
+    conversation_history = [
+        {"role": m.role, "content": m.content} for m in history_msgs
+    ]
+
+    # 调用检索问答服务
+    result = retrieval_service.answer_question(
+        question=request.question,
+        conversation_history=conversation_history,
+        top_k=request.top_k,
+        standard_filter=request.standard_filter,
+        document_ids=visible_document_ids(db, user),
+    )
+
+    # 保存用户消息和助手回复
+    user_msg = Message(
+        conversation_id=conv.id,
+        role="user",
+        content=request.question,
+    )
+    assistant_msg = Message(
+        conversation_id=conv.id,
+        role="assistant",
+        content=result.get("answer", ""),
+        citations=result.get("citations", []),
+    )
+    db.add(user_msg)
+    db.add(assistant_msg)
+    db.commit()
+
+    return QueryResponse(
+        answer=result.get("answer", ""),
+        citations=result.get("citations", []),
+        conversation_id=conv.id,
+        confidence=result.get("confidence", 0.0),
+        is_low_confidence=result.get("is_low_confidence", False),
+        unverified_citations=result.get("unverified_citations", []),
+        rewritten_query=result.get("rewritten_query"),
+    )
+
+
+@router.get("/conversations/{conv_id}/messages", response_model=list[ChatMessage])
+def get_conversation_messages(conv_id: int, db: Session = Depends(get_db)):
+    conv = db.query(Conversation).filter(Conversation.id == conv_id).first()
+    if conv is None:
+        raise HTTPException(status_code=404, detail="会话不存在")
+
+    messages = (
+        db.query(Message)
+        .filter(Message.conversation_id == conv_id)
+        .order_by(Message.created_at)
+        .all()
+    )
+    return [
+        ChatMessage(role=m.role, content=m.content, citations=m.citations or [])
+        for m in messages
+    ]

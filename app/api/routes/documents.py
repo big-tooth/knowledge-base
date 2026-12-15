@@ -1,0 +1,194 @@
+"""文档管理路由: 上传、列表、详情、删除"""
+import json
+import mimetypes
+import re
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, get_storage
+from app.database import get_db
+from app.models import Document, DocumentStatus, User
+from app.schemas import DocumentOut, DocumentUploadResponse
+from app.services.permissions import can_access, normalize_tags, visible_document_ids
+from app.services.storage import StorageService
+
+router = APIRouter(prefix="/api/documents", tags=["documents"])
+
+
+def _doc_to_out(doc: Document) -> DocumentOut:
+    return DocumentOut(
+        id=doc.id,
+        title=doc.title,
+        standard_no=doc.standard_no,
+        version=doc.version,
+        publish_date=doc.publish_date,
+        file_name=doc.file_name,
+        status=doc.status.value,
+        parse_error=doc.parse_error,
+        created_at=doc.created_at,
+        updated_at=doc.updated_at,
+    )
+
+
+@router.post("/upload", response_model=DocumentUploadResponse)
+async def upload_document(
+    file: UploadFile = File(...),
+    title: str = Form(...),
+    standard_no: str = Form(...),
+    version: str = Form(""),
+    publish_date: str = Form(""),
+    permission_tags: str = Form("{}"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    storage: StorageService = Depends(get_storage),
+):
+    # 解析权限标签 JSON
+    try:
+        tags = normalize_tags(json.loads(permission_tags) if permission_tags else None)
+    except json.JSONDecodeError as exc:
+        raise HTTPException(status_code=422, detail=f"permission_tags 不是有效 JSON: {exc}")
+
+    # 读取文件内容
+    file_data = await file.read()
+    if not file_data:
+        raise HTTPException(status_code=400, detail="上传文件为空")
+
+    # 保存到 MinIO
+    file_path = storage.upload_file(file_data, file.filename or "upload.pdf")
+
+    # 创建 Document 记录
+    doc = Document(
+        title=title,
+        standard_no=standard_no,
+        version=version,
+        publish_date=publish_date,
+        file_name=file.filename or "upload.pdf",
+        file_path=file_path,
+        file_size=len(file_data),
+        status=DocumentStatus.UPLOADED,
+        permission_tags=sorted(tags),
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+
+    # 触发 Celery 解析任务
+    from app.tasks.pipeline import process_document
+
+    process_document.delay(doc.id)
+
+    return DocumentUploadResponse(
+        id=doc.id,
+        status=doc.status.value,
+        message="文档已上传，正在后台解析",
+    )
+
+
+@router.get("", response_model=list[DocumentOut])
+def list_documents(
+    status: str | None = None,
+    skip: int = 0,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    query = db.query(Document).order_by(Document.created_at.desc())
+    allowed = visible_document_ids(db, user)
+    if allowed is not None:
+        query = query.filter(Document.id.in_(allowed))
+    if status:
+        query = query.filter(Document.status == status)
+    docs = query.offset(skip).limit(limit).all()
+    return [_doc_to_out(d) for d in docs]
+
+
+@router.get("/{doc_id}", response_model=DocumentOut)
+def get_document(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None or not can_access(user, doc.permission_tags):
+        raise HTTPException(status_code=404, detail="文档不存在")
+    return _doc_to_out(doc)
+
+
+@router.get("/{doc_id}/images/{image_name}")
+def get_document_image(
+    doc_id: int,
+    image_name: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    storage: StorageService = Depends(get_storage),
+):
+    """文档图片访问（解析产物 images/），需登录，路径固定 parsed/{doc_id}/images/{name}"""
+    if not re.fullmatch(r"[\w.\-]+", image_name or ""):
+        raise HTTPException(status_code=400, detail="非法图片名")
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None or not can_access(user, doc.permission_tags):
+        raise HTTPException(status_code=404, detail="文档不存在")
+    try:
+        data = storage.download_file(f"parsed/{doc_id}/images/{image_name}")
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="图片不存在") from exc
+    media_type = mimetypes.guess_type(image_name)[0] or "image/jpeg"
+    return Response(content=data, media_type=media_type)
+
+
+@router.get("/{doc_id}/file")
+def get_document_file(
+    doc_id: int,
+    download: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    storage: StorageService = Depends(get_storage),
+):
+    """原始文档在线预览/下载：默认 inline 浏览器预览，download=1 走附件下载"""
+    from urllib.parse import quote
+
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None or not can_access(user, doc.permission_tags):
+        raise HTTPException(status_code=404, detail="文档不存在")
+    try:
+        data = storage.download_file(doc.file_path)
+    except Exception as exc:
+        raise HTTPException(status_code=404, detail="文件不存在") from exc
+    media_type = mimetypes.guess_type(doc.file_name or "")[0] or "application/pdf"
+    disposition = "attachment" if download else "inline"
+    filename = quote(doc.file_name or "document.pdf")
+    return Response(
+        content=data,
+        media_type=media_type,
+        headers={
+            "Content-Disposition": f"{disposition}; filename*=UTF-8''{filename}"
+        },
+    )
+
+
+@router.delete("/{doc_id}")
+def delete_document(
+    doc_id: int,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    storage: StorageService = Depends(get_storage),
+):
+    doc = db.query(Document).filter(Document.id == doc_id).first()
+    if doc is None or not can_access(user, doc.permission_tags):
+        raise HTTPException(status_code=404, detail="文档不存在")
+
+    # 删除 MinIO 文件
+    if doc.file_path:
+        storage.delete_file(doc.file_path)
+    if doc.parse_result_path:
+        storage.delete_file(doc.parse_result_path)
+    # 删除解析产物图片（parsed/{id}/images/）
+    storage.delete_prefix(f"parsed/{doc_id}/images/")
+
+    # 删除文档记录（级联删除 Chunks）
+    db.delete(doc)
+    db.commit()
+
+    return {"message": "文档已删除", "id": doc_id}

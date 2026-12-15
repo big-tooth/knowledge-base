@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>登录 · 通用知识库</title>
+  <link rel="stylesheet" href="style.css?v=20261215">
+</head>
+<body class="auth-page">
+  <div class="auth-card">
+    <div class="auth-brand">
+<div class="brand-mark">KB</div>
+<h1>通用知识库</h1>
+      <p>RAG 智能问答系统</p>
+    </div>
+
+    <!-- 登录 / 注册错误提示（红色） -->
+    <div class="auth-error" id="auth-error" hidden></div>
+
+    <!-- 登录表单 -->
+    <form class="auth-form" id="login-form" novalidate>
+      <div class="field">
+        <label for="login-username">用户名 <em>*</em></label>
+        <input type="text" id="login-username" autocomplete="username" placeholder="请输入用户名" required>
+      </div>
+      <div class="field">
+        <label for="login-password">密码 <em>*</em></label>
+        <input type="password" id="login-password" autocomplete="current-password" placeholder="请输入密码" required>
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="login-btn">登录</button>
+    </form>
+
+    <!-- 注册表单（切换显示） -->
+    <form class="auth-form" id="register-form" novalidate hidden>
+      <div class="field">
+        <label for="reg-username">用户名 <em>*</em></label>
+        <input type="text" id="reg-username" autocomplete="username" placeholder="请输入用户名" required>
+      </div>
+      <div class="field">
+        <label for="reg-password">密码 <em>*</em></label>
+        <input type="password" id="reg-password" autocomplete="new-password" placeholder="请输入密码" required>
+      </div>
+      <div class="field">
+        <label for="reg-display-name">显示名称</label>
+        <input type="text" id="reg-display-name" autocomplete="nickname" placeholder="选填，如：张三">
+      </div>
+      <button type="submit" class="btn btn-primary btn-block" id="reg-btn">注册</button>
+    </form>
+
+    <div class="auth-switch">
+      <span id="switch-hint">还没有账号？</span>
+      <a href="#" id="switch-link">注册</a>
+    </div>
+  </div>
+
+  <script>
+    "use strict";
+
+    var API_BASE = "/api";
+    var isRegisterMode = false;
+
+    function $(sel) {
+      return document.querySelector(sel);
+    }
+
+    function showError(msg) {
+      var el = $("#auth-error");
+      if (!msg) {
+        el.hidden = true;
+        el.textContent = "";
+        return;
+      }
+      el.hidden = false;
+      el.textContent = msg;
+    }
+
+    function postJSON(path, body) {
+      return fetch(API_BASE + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      }).then(function (resp) {
+        return resp
+          .json()
+          .catch(function () {
+            return null;
+          })
+          .then(function (data) {
+            if (!resp.ok) {
+              var detail = data && (data.detail || data.message);
+              if (Array.isArray(detail)) {
+                detail = detail
+                  .map(function (d) {
+                    return d && d.msg ? d.msg : JSON.stringify(d);
+                  })
+                  .join("；");
+              } else if (detail && typeof detail !== "string") {
+                detail = JSON.stringify(detail);
+              }
+              throw new Error(
+                detail ? detail : "请求失败（HTTP " + resp.status + "）"
+              );
+            }
+            return data;
+          });
+      });
+    }
+
+    function saveSession(data) {
+      localStorage.setItem("auth_token", data.access_token || "");
+      localStorage.setItem("user_role", data.role || "user");
+      localStorage.setItem("username", data.username || "");
+    }
+
+    function redirectByRole(role) {
+      location.href = role === "admin" ? "admin/index.html" : "index.html";
+    }
+
+    function setBusy(btn, busy, busyText) {
+      if (!btn.dataset.label) btn.dataset.label = btn.textContent;
+      btn.disabled = busy;
+      btn.textContent = busy ? busyText : btn.dataset.label;
+    }
+
+    /* ---------------- 登录 ---------------- */
+    $("#login-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      showError("");
+
+      var username = $("#login-username").value.trim();
+      var password = $("#login-password").value;
+      if (!username) {
+        showError("请输入用户名");
+        $("#login-username").focus();
+        return;
+      }
+      if (!password) {
+        showError("请输入密码");
+        $("#login-password").focus();
+        return;
+      }
+
+      var btn = $("#login-btn");
+      setBusy(btn, true, "登录中…");
+      postJSON("/auth/login", { username: username, password: password })
+        .then(function (data) {
+          saveSession(data);
+          redirectByRole(data.role);
+        })
+        .catch(function (err) {
+          showError(err.message || "登录失败，请检查用户名和密码");
+          setBusy(btn, false);
+        });
+    });
+
+    /* ---------------- 注册 ---------------- */
+    $("#register-form").addEventListener("submit", function (e) {
+      e.preventDefault();
+      showError("");
+
+      var username = $("#reg-username").value.trim();
+      var password = $("#reg-password").value;
+      var displayName = $("#reg-display-name").value.trim();
+      if (!username) {
+        showError("请输入用户名");
+        $("#reg-username").focus();
+        return;
+      }
+      if (!password) {
+        showError("请输入密码");
+        $("#reg-password").focus();
+        return;
+      }
+
+      var payload = { username: username, password: password };
+      if (displayName) payload.display_name = displayName;
+
+      var btn = $("#reg-btn");
+      setBusy(btn, true, "注册中…");
+      postJSON("/auth/register", payload)
+        .then(function (data) {
+          saveSession(data);
+          redirectByRole(data.role);
+        })
+        .catch(function (err) {
+          showError(err.message || "注册失败，请稍后重试");
+          setBusy(btn, false);
+        });
+    });
+
+    /* ---------------- 登录 / 注册模式切换 ---------------- */
+    $("#switch-link").addEventListener("click", function (e) {
+      e.preventDefault();
+      isRegisterMode = !isRegisterMode;
+      $("#login-form").hidden = isRegisterMode;
+      $("#register-form").hidden = !isRegisterMode;
+      $("#switch-hint").textContent = isRegisterMode ? "已有账号？" : "还没有账号？";
+      $("#switch-link").textContent = isRegisterMode ? "登录" : "注册";
+      showError("");
+      (isRegisterMode ? $("#reg-username") : $("#login-username")).focus();
+    });
+  </script>
+</body>
+</html>
