@@ -160,6 +160,29 @@
               <div class="dept-list" id="dash-recent"></div>
             </div>
           </div>
+
+          <div class="card" style="margin-top:16px">
+            <div class="config-group-head">
+              <h3>Bad Case 台账（问答错误闭环）</h3>
+              <div class="config-group-actions">
+                <select id="badcase-filter" style="width:120px">
+                  <option value="">全部状态</option>
+                  <option value="open">待处理</option>
+                  <option value="analyzed">已分析</option>
+                  <option value="resolved">已解决</option>
+                  <option value="dismissed">已忽略</option>
+                </select>
+                <button class="btn btn-outline btn-sm" type="button" id="badcase-refresh-btn">刷新</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="doc-table" id="badcase-table">
+                <thead><tr><th>时间</th><th>问题</th><th>分类</th><th>状态</th><th>根因/备注</th><th>操作</th></tr></thead>
+                <tbody id="badcase-table-body"></tbody>
+              </table>
+              <div class="empty-hint" id="badcase-empty" hidden>暂无 bad case 记录</div>
+            </div>
+          </div>
         </section>
 
         <!-- OA 集成 -->

@@ -166,7 +166,7 @@ pytest -k clause       # 按名称过滤
 
 配置位于 `pyproject.toml`：`testpaths = ["tests"]`，`asyncio_mode = "auto"`。
 
-### 5.2 测试清单（139 个）
+### 5.2 测试清单（141 个）
 
 | 文件 | 数量 | 覆盖内容 |
 |------|------|----------|
@@ -202,7 +202,7 @@ pytest -k clause       # 按名称过滤
 | test_domains.py | 3 | 多域分类：内置三域、自定义覆盖、非法回落 |
 | test_compare.py | 1 | 条款对比：新增/删除/修改/未变分类 |
 | test_dingtalk.py | 5 | 钉钉：token 缓存、通讯录分页、工作通知/免登、未配置报错、人员同步 |
-| test_org_management.py | 6 | 组织管理：部门校验/重名/防环/成员保护、建号校验、重置密码校验 |
+| test_org_management.py | 8 | 组织管理与运营：部门/用户/改密/会话历史/看板/bad case 校验 |
 
 ### 5.3 测试原则
 

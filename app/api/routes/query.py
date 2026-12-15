@@ -106,6 +106,33 @@ def query(
     )
 
 
+@router.post("/bad-cases")
+def report_bad_case(
+    req: dict,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """用户标记回答有误（bad case 收集入口）"""
+    from app.models import BadCase
+
+    question = str(req.get("question") or "").strip()
+    if not question:
+        raise HTTPException(status_code=422, detail="question 必填")
+    case = BadCase(
+        conversation_id=req.get("conversation_id"),
+        message_id=req.get("message_id"),
+        question=question[:2000],
+        answer=str(req.get("answer") or "")[:4000],
+        reason=str(req.get("reason") or "other")[:32],
+        note=str(req.get("note") or "")[:1000],
+        created_by=user.username,
+    )
+    db.add(case)
+    db.commit()
+    db.refresh(case)
+    return {"id": case.id, "status": case.status}
+
+
 @router.get("/conversations")
 def list_conversations(
     db: Session = Depends(get_db),

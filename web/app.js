@@ -1046,6 +1046,7 @@ function renderQueryResult(msgEl, resp) {
       .map(esc)
       .join("；")}</div>`;
   }
+  extra += `<div class="badcase-line"><button class="btn btn-ghost btn-sm" data-badcase="1" type="button">⚠ 报告回答有误</button></div>`;
   bubble.insertAdjacentHTML("beforeend", extra);
   hydrateImages(bubble);
   scrollChatToBottom();
@@ -1399,6 +1400,34 @@ bindCards();
 bindSearchFilters();
   bindCitations();
   loadAppSettings();
+  const chatBox = $("#chat-messages");
+  if (chatBox) {
+    chatBox.addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-badcase]");
+      if (!btn || btn.disabled) return;
+      const msgEl = btn.closest(".msg");
+      const answer = ((msgEl.querySelector(".markdown-body") || {}).innerText || "").slice(0, 4000);
+      const prev = msgEl.previousElementSibling;
+      const question = prev && prev.classList.contains("user") ? ((prev.querySelector(".msg-bubble") || {}).innerText || "").slice(0, 2000) : "";
+      const choice = prompt("错误类型（输入序号后回车）：\n1 未找到答案 2 答非所问 3 引用错误 4 内容错误 5 其他", "5");
+      if (choice === null) return;
+      const map = { "1": "no_answer", "2": "misleading", "3": "citation", "4": "content", "5": "other" };
+      const note = prompt("补充说明（可空）：", "");
+      if (note === null) return;
+      try {
+        await apiFetch("/bad-cases", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ question: question || "（未识别）", answer: answer, reason: map[choice] || "other", note: note, conversation_id: currentConversationId }),
+        });
+        toast("已记录反馈，感谢！", "success");
+        btn.disabled = true;
+        btn.textContent = "已反馈";
+      } catch (err) {
+        toast("提交失败：" + err.message, "error");
+      }
+    });
+  }
   const meBtn = $("#me-btn");
   if (meBtn) {
     meBtn.addEventListener("click", openMeModal);

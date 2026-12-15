@@ -7,5 +7,6 @@ from app.models.quality import QualityReport
 from app.models.cards import KnowledgeCard
 from app.models.audit import AuditLog
 from app.models.department import Department
+from app.models.bad_case import BadCase
 
-__all__ = ["Document", "DocumentStatus", "Chunk", "Conversation", "Message", "User", "UserRole", "SystemConfig", "QualityReport", "KnowledgeCard", "AuditLog", "Department"]
+__all__ = ["Document", "DocumentStatus", "Chunk", "Conversation", "Message", "User", "UserRole", "SystemConfig", "QualityReport", "KnowledgeCard", "AuditLog", "Department", "BadCase"]

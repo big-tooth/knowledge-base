@@ -61,6 +61,7 @@ def _ensure_user_permission_column():
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS next_review_at VARCHAR(32)",
                 "ALTER TABLE documents ADD COLUMN IF NOT EXISTS category VARCHAR(128)",
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS department_id INTEGER",
+                "CREATE TABLE IF NOT EXISTS bad_cases (id SERIAL PRIMARY KEY, conversation_id INTEGER, message_id INTEGER, question TEXT NOT NULL, answer TEXT, reason VARCHAR(32), note TEXT, status VARCHAR(20) DEFAULT 'open', created_by VARCHAR(64), handled_by VARCHAR(64), handled_at TIMESTAMP, created_at TIMESTAMP DEFAULT now())",
             ):
                 conn.execute(text(ddl))
             conn.commit()

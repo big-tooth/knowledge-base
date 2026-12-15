@@ -139,6 +139,7 @@ function renderDashboard(d) {
     ["复核到期", p.review_due ?? 0],
     ["卡片草稿", p.cards_draft ?? 0],
     ["活跃用户(7日)", u.active_7d ?? 0],
+    ["Bad Case 待处理", (d.bad_cases || {}).open ?? 0],
     ["用户总数", u.total ?? 0],
   ];
   $("#stat-grid").innerHTML = cards
@@ -159,8 +160,71 @@ function renderDashboard(d) {
       : '<div class="empty-hint">暂无提问记录</div>';
 }
 
+/* ---------------- Bad Case 台账 ---------------- */
+
+const BAD_CASE_STATUS = { open: "待处理", analyzed: "已分析", resolved: "已解决", dismissed: "已忽略" };
+const BAD_CASE_REASON = { no_answer: "未找到", misleading: "答非所问", citation: "引用错误", content: "内容错误", other: "其他" };
+
+async function loadBadCases() {
+  const filter = $("#badcase-filter").value;
+  try {
+    renderBadCases(await apiFetch("/admin/bad-cases?status=" + encodeURIComponent(filter)));
+  } catch (err) {
+    toast("台账加载失败：" + err.message, "error");
+  }
+}
+
+function renderBadCases(rows) {
+  const tbody = $("#badcase-table-body");
+  $("#badcase-empty").hidden = rows.length > 0;
+  tbody.innerHTML = rows
+    .map((c) => {
+      const cls = c.status === "open" ? "status-review" : c.status === "resolved" ? "status-published" : c.status === "dismissed" ? "status-failed" : "";
+      return '<tr>' +
+        '<td>' + esc((String(c.created_at || "").replace("T", " ").slice(0, 16))) + '</td>' +
+        '<td title="' + esc(c.answer || "") + '">' + esc((c.question || "").slice(0, 40)) + '</td>' +
+        '<td>' + esc(BAD_CASE_REASON[c.reason] || c.reason || "—") + '</td>' +
+        '<td><span class="status-badge ' + cls + '">' + esc(BAD_CASE_STATUS[c.status] || c.status) + '</span></td>' +
+        '<td>' + esc((c.note || "—").slice(0, 40)) + '</td>' +
+        '<td class="col-actions"><span class="row-actions">' +
+          '<button class="btn btn-outline btn-sm" data-bc-note="' + c.id + '">根因备注</button>' +
+          '<button class="btn btn-outline btn-sm" data-bc-status="' + c.id + '" data-bc-next="analyzed">分析</button>' +
+          '<button class="btn btn-outline btn-sm" data-bc-status="' + c.id + '" data-bc-next="resolved">解决</button>' +
+          '<button class="btn btn-danger-ghost btn-sm" data-bc-status="' + c.id + '" data-bc-next="dismissed">忽略</button>' +
+        '</span></td></tr>';
+    })
+    .join("");
+}
+
+async function updateBadCase(id, body) {
+  try {
+    await apiFetch("/admin/bad-cases/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    toast("已更新", "success");
+    await loadBadCases();
+  } catch (err) {
+    toast("更新失败：" + err.message, "error");
+  }
+}
+
+function bindBadCases() {
+  $("#badcase-refresh-btn").addEventListener("click", loadBadCases);
+  $("#badcase-filter").addEventListener("change", loadBadCases);
+  $("#badcase-table-body").addEventListener("click", (e) => {
+    const noteBtn = e.target.closest("[data-bc-note]");
+    if (noteBtn) {
+      const note = prompt("根因分析 / 迭代备注：", "");
+      if (note !== null) updateBadCase(Number(noteBtn.dataset.bcNote), { note: note });
+      return;
+    }
+    const stBtn = e.target.closest("[data-bc-status]");
+    if (stBtn) updateBadCase(Number(stBtn.dataset.bcStatus), { status: stBtn.dataset.bcNext });
+  });
+}
+
 function bindDashboard() {
-  $("#dashboard-refresh-btn").addEventListener("click", loadDashboard);
+  $("#dashboard-refresh-btn").addEventListener("click", () => { loadDashboard(); loadBadCases(); });
+  bindBadCases();
+  loadBadCases();
 }
 
 /* ---------------- Tab 切换 ---------------- */

@@ -189,7 +189,7 @@ def get_dashboard(db: Session = Depends(get_db), admin: User = Depends(require_a
     """运营看板：文档处理量、问答次数、无答案率、高频问题、待审核与预警"""
     from datetime import datetime, timedelta
 
-    from app.models import Conversation, KnowledgeCard, Message
+    from app.models import BadCase, Conversation, KnowledgeCard, Message
 
     now = datetime.utcnow()
     d7 = now - timedelta(days=7)
@@ -251,9 +251,72 @@ def get_dashboard(db: Session = Depends(get_db), admin: User = Depends(require_a
         "pending": {"review_pending": review_pending, "review_due": review_due, "cards_draft": cards_draft},
         "versions": ver_map,
         "users": {"total": users_total, "admins": admins, "active_7d": active_7d},
+        "bad_cases": {"open": db.query(BadCase).filter(BadCase.status == "open").count(), "total": db.query(BadCase).count()},
         "top_questions": [{"q": (q[:80] or ""), "count": c} for q, c in q_rows],
         "recent_questions": [(r[0][:80] or "") for r in recent],
     }
+
+BAD_CASE_STATUSES = ("open", "analyzed", "resolved", "dismissed")
+
+
+@router.get("/bad-cases")
+def list_bad_cases(
+    status: str = "",
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """bad case 台账（可按状态过滤）"""
+    from app.models import BadCase
+
+    query = db.query(BadCase)
+    if status:
+        query = query.filter(BadCase.status == status)
+    rows = query.order_by(BadCase.id.desc()).limit(min(limit, 200)).all()
+    return [
+        {
+            "id": c.id,
+            "conversation_id": c.conversation_id,
+            "question": c.question,
+            "answer": (c.answer or "")[:400],
+            "reason": c.reason,
+            "note": c.note,
+            "status": c.status,
+            "created_by": c.created_by,
+            "handled_by": c.handled_by,
+            "created_at": c.created_at,
+        }
+        for c in rows
+    ]
+
+
+@router.put("/bad-cases/{case_id}")
+def update_bad_case(
+    case_id: int,
+    body: dict,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    """更新 bad case 状态与根因备注（闭环流转）"""
+    from app.models import BadCase
+
+    case = db.query(BadCase).filter(BadCase.id == case_id).first()
+    if case is None:
+        raise HTTPException(status_code=404, detail="bad case 不存在")
+    status = str(body.get("status") or "")
+    if status and status not in BAD_CASE_STATUSES:
+        raise HTTPException(status_code=422, detail="status 仅支持 open/analyzed/resolved/dismissed")
+    if status:
+        case.status = status
+        case.handled_by = admin.username
+        from datetime import datetime
+
+        case.handled_at = datetime.utcnow()
+    if "note" in body:
+        case.note = str(body.get("note") or "")[:2000]
+    db.commit()
+    return {"id": case.id, "status": case.status, "note": case.note}
+
 
 INTEGRATION_FIELDS = {
     "dingtalk": [

@@ -164,6 +164,43 @@ def test_dashboard_structure():
     assert set(body) >= {"documents", "questions", "pending", "users", "top_questions", "recent_questions"}
 
 
+def test_bad_case_flow_validation():
+    from app.api.deps import get_current_user
+
+    db = MagicMock()
+    user = User(id=7, username="u7", password_hash="x", role=UserRole.USER, is_active=True)
+
+    def _db():
+        yield db
+
+    def _user():
+        return user
+
+    app.dependency_overrides[get_db] = _db
+    app.dependency_overrides[get_current_user] = _user
+    client = TestClient(app)
+    try:
+        resp = client.post("/api/bad-cases", json={"question": ""})
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 422
+
+
+def test_bad_case_status_validation():
+    from app.models import BadCase
+
+    db = MagicMock()
+    case = MagicMock()
+    case.id = 3
+    db.query(BadCase).filter().first.return_value = case
+    client = _client_with_db(db)
+    try:
+        resp = client.put("/api/admin/bad-cases/3", json={"status": "unknown"})
+    finally:
+        app.dependency_overrides.clear()
+    assert resp.status_code == 422
+
+
 def test_reset_password_too_short():
     db = MagicMock()
     client = _client_with_db(db)

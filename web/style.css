@@ -699,6 +699,14 @@ input, textarea { font-family: inherit; color: inherit; }
   color: var(--color-primary);
 }
 
+/* ---------------- Bad Case 反馈 ---------------- */
+.badcase-line {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--color-border);
+  text-align: right;
+}
+
 /* ---------------- 详情/个人中心元数据 ---------------- */
 .meta-grid {
   display: grid;
