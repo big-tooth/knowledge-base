@@ -45,6 +45,7 @@ class RetrievalService:
         top_k: int = 10,
         standard_filter: str | None = None,
         document_ids: list[int] | None = None,
+        **search_filters,
     ) -> list[dict]:
         """检索与问题最相关的条款块。
 
@@ -57,6 +58,7 @@ class RetrievalService:
             top_k=top_k,
             standard_filter=standard_filter,
             document_ids=document_ids,
+            **search_filters,
         )
         for item in results:
             vector_score = float(item.get("score", 0.0))
@@ -76,6 +78,7 @@ class RetrievalService:
         top_k: int = 5,
         standard_filter: str | None = None,
         document_ids: list[int] | None = None,
+        search_filters: dict | None = None,
     ) -> dict:
         """端到端问答：检索相关条款 -> LLM 生成引用式答案 -> 组装引用与置信度。
 
@@ -92,6 +95,7 @@ class RetrievalService:
         chunks = self.retrieve(
             query_text, top_k=top_k, standard_filter=standard_filter,
             document_ids=document_ids,
+            **(search_filters or {}),
         )
         llm_result = self.llm_service.chat_with_citations(
             question=question,

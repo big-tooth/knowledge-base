@@ -142,6 +142,29 @@ def _rank_by_cosine(
     return results
 
 
+def _clause_in_range(clause_no: str | None, range_text: str) -> bool:
+    """判断条款号是否落在章节范围（如 3.1-3.4）内，按数字段元组比较"""
+    if not clause_no:
+        return False
+
+    def key(text: str) -> tuple:
+        return tuple(int(x) for x in text.split(".") if x.isdigit())
+
+    try:
+        start, end = (part.strip() for part in range_text.split("-", 1))
+        value = key(clause_no)
+        if start and value < key(start):
+            return False
+        if end:
+            end_key = key(end)
+            # 上界含子条款：3.4 包含 3.4.9
+            if value > end_key and value[: len(end_key)] != end_key:
+                return False
+        return True
+    except (ValueError, AttributeError):
+        return False
+
+
 class VectorStore:
     """文本块向量的写入与 cosine 相似度检索"""
 
@@ -197,6 +220,11 @@ class VectorStore:
         top_k: int,
         standard_filter: str | None = None,
         document_ids: list[int] | None = None,
+        clause_no: str | None = None,
+        chapter_range: str | None = None,
+        publish_from: str | None = None,
+        publish_to: str | None = None,
+        current_only: bool = False,
     ) -> list[dict]:
         """cosine 相似度检索, 返回元数据字典列表
 
@@ -204,9 +232,27 @@ class VectorStore:
         page_no, score, document_title, standard_no, version
         """
         _ensure_tables(self.db, self.embedding_dim)
+        filters = {
+            "standard_filter": standard_filter,
+            "clause_no": clause_no,
+            "publish_from": publish_from,
+            "publish_to": publish_to,
+            "current_only": current_only,
+        }
+        fetch_k = top_k * 4 if chapter_range else top_k
         if USE_PGVECTOR:
-            return self._search_pgvector(query_embedding, top_k, standard_filter, document_ids)
-        return self._search_app_side(query_embedding, top_k, standard_filter, document_ids)
+            rows = self._search_pgvector(
+                query_embedding, fetch_k, standard_filter, document_ids, filters
+            )
+        else:
+            rows = self._search_app_side(
+                query_embedding, fetch_k, standard_filter, document_ids, filters
+            )
+        if chapter_range:
+            rows = [
+                r for r in rows if _clause_in_range(r.get("clause_no"), chapter_range)
+            ]
+        return rows[:top_k]
 
     def _search_pgvector(
         self,
@@ -214,6 +260,7 @@ class VectorStore:
         top_k: int,
         standard_filter: str | None = None,
         document_ids: list[int] | None = None,
+        filters: dict | None = None,
     ) -> list[dict]:
         """PG: 按 `<=>` cosine 距离升序, 数据库层完成排序截断"""
         distance = ChunkVector.embedding.cosine_distance(query_embedding)
@@ -233,10 +280,22 @@ class VectorStore:
             .join(Chunk, Chunk.id == ChunkVector.chunk_id)
             .join(Document, Document.id == Chunk.document_id)
         )
+        filters = filters or {}
         if standard_filter is not None:
-            stmt = stmt.where(Document.standard_no == standard_filter)
+            stmt = stmt.where(Document.standard_no.like(f"{standard_filter}%"))
         if document_ids is not None:
             stmt = stmt.where(Document.id.in_(document_ids))
+        if filters.get("clause_no"):
+            clause = filters["clause_no"]
+            stmt = stmt.where(
+                (Chunk.clause_no == clause) | Chunk.clause_no.like(f"{clause}.%")
+            )
+        if filters.get("publish_from"):
+            stmt = stmt.where(Document.publish_date >= filters["publish_from"])
+        if filters.get("publish_to"):
+            stmt = stmt.where(Document.publish_date <= filters["publish_to"])
+        if filters.get("current_only"):
+            stmt = stmt.where(Document.version_state == "current")
         stmt = stmt.order_by(distance).limit(top_k)
 
         results: list[dict] = []
@@ -253,6 +312,7 @@ class VectorStore:
         top_k: int,
         standard_filter: str | None = None,
         document_ids: list[int] | None = None,
+        filters: dict | None = None,
     ) -> list[dict]:
         """非 PG 后端: SQL 过滤后全量取回向量, 应用层计算余弦相似度并截断 top_k"""
         stmt = (
@@ -271,10 +331,22 @@ class VectorStore:
             .join(Chunk, Chunk.id == ChunkVector.chunk_id)
             .join(Document, Document.id == Chunk.document_id)
         )
+        filters = filters or {}
         if standard_filter is not None:
-            stmt = stmt.where(Document.standard_no == standard_filter)
+            stmt = stmt.where(Document.standard_no.like(f"{standard_filter}%"))
         if document_ids is not None:
             stmt = stmt.where(Document.id.in_(document_ids))
+        if filters.get("clause_no"):
+            clause = filters["clause_no"]
+            stmt = stmt.where(
+                (Chunk.clause_no == clause) | Chunk.clause_no.like(f"{clause}.%")
+            )
+        if filters.get("publish_from"):
+            stmt = stmt.where(Document.publish_date >= filters["publish_from"])
+        if filters.get("publish_to"):
+            stmt = stmt.where(Document.publish_date <= filters["publish_to"])
+        if filters.get("current_only"):
+            stmt = stmt.where(Document.version_state == "current")
 
         rows = [dict(row) for row in self.db.execute(stmt).mappings().all()]
         return _rank_by_cosine(rows, query_embedding, top_k)

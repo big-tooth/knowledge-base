@@ -20,6 +20,11 @@ class QueryRequest(BaseModel):
     user_id: str = Field("anonymous", description="用户标识")
     top_k: int = Field(5, ge=1, le=20, description="召回数量")
     standard_filter: str | None = Field(None, description="限定标准号过滤")
+    clause_no: str | None = Field(None, description="条款号精准匹配（前缀包含子条款）")
+    chapter_range: str | None = Field(None, description="章节范围，如 3.1-3.4")
+    publish_from: str | None = Field(None, description="发布日期起（YYYY 或 YYYY-MM）")
+    publish_to: str | None = Field(None, description="发布日期止")
+    current_only: bool = Field(False, description="仅检索现行有效标准")
 
 
 class ChatMessage(BaseModel):

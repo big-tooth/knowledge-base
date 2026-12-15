@@ -11,12 +11,12 @@ logger = logging.getLogger(__name__)
 
 # ---- 正则模式 ----------------------------------------------------------
 
-# 条款号：如 "4.1 General requirements" / "4.1.1 Specific"
-_CLAUSE_RE = re.compile(r"^(\d+(?:\.\d+)*)\s+(.+)$")
+# 条款号：如 "4.1 General requirements" / "## 3.1.3 内径"（兼容 Markdown 标题）
+_CLAUSE_RE = re.compile(r"^#{0,6}\s*(\d+(?:\.\d+)*)\s+(.+)$")
 
 # 附录：如 "附录 A" / "Annex A" / "Annex B (normative)"（标题行，不以句号结尾）
 _APPENDIX_RE = re.compile(
-    r"^(附录\s*[A-Z]|Annex\s*[A-Z])(?:\s*\([^)]*\))?\s*([^.]*?)\s*$",
+    r"^#{0,6}\s*(附录\s*[A-Z]|Annex\s*[A-Z])(?:\s*\([^)]*\))?\s*([^.]*?)\s*$",
     re.IGNORECASE,
 )
 

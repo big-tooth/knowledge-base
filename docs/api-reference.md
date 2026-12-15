@@ -249,7 +249,12 @@
 | conversation_id | int | 否 | null | - | 会话 ID，为空则新建会话 |
 | user_id | string | 否 | "anonymous" | - | 用户标识（新建会话时写入） |
 | top_k | int | 否 | 5 | 1-20 | 召回数量 |
-| standard_filter | string | 否 | null | - | 限定标准号过滤，如 "ISO 9001" |
+| standard_filter | string | 否 | null | - | 标准号前缀过滤，如 "GB 26640" |
+| clause_no | string | 否 | null | - | 条款号精准匹配（含子条款），如 "3.1" |
+| chapter_range | string | 否 | null | - | 章节范围，如 "3.1-3.4" |
+| publish_from | string | 否 | null | - | 发布日期起（YYYY / YYYY-MM） |
+| publish_to | string | 否 | null | - | 发布日期止 |
+| current_only | bool | 否 | false | - | 仅检索现行有效标准 |
 
 **行为**：执行完整 RAG 流程（向量化 → 相似度检索 → Rerank → LLM 生成），保存用户与助手消息到会话。
 

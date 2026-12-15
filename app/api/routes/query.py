@@ -50,6 +50,13 @@ def query(
         top_k=request.top_k,
         standard_filter=request.standard_filter,
         document_ids=searchable_document_ids(db, user),
+        search_filters={
+            "clause_no": request.clause_no,
+            "chapter_range": request.chapter_range,
+            "publish_from": request.publish_from,
+            "publish_to": request.publish_to,
+            "current_only": request.current_only,
+        },
     )
 
     # 保存用户消息和助手回复

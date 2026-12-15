@@ -658,6 +658,45 @@ input, textarea { font-family: inherit; color: inherit; }
 .card-source { font-size: 11px; color: var(--color-text-faint); }
 .card-actions { display: flex; gap: var(--space-1); }
 
+/* ---------------- 高级检索条件 ---------------- */
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+}
+.search-filters[hidden] { display: none; }
+.search-filters input[type="text"] {
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 12px;
+  background: var(--color-surface);
+  font-size: 12px;
+  width: 150px;
+}
+.search-filters input[type="text"]:focus {
+  outline: none;
+  border-color: #3898ec;
+}
+.filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.filter-toggle.active {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
 /* ---------------- 文档在线预览 ---------------- */
 .preview-overlay {
   position: fixed;

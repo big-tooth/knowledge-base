@@ -827,6 +827,7 @@ async function sendQuestion(question) {
       conversation_id: currentConversationId,
       user_id: getUserId(),
       top_k: 5,
+      ...collectSearchFilters(),
     };
     const resp = await apiFetch("/query", {
       method: "POST",
@@ -853,6 +854,46 @@ async function sendQuestion(question) {
     $("#send-btn").disabled = false;
     $("#chat-input").focus();
   }
+}
+
+/* ---------------- 高级检索条件 ---------------- */
+
+function collectSearchFilters() {
+  const val = (id) => {
+    const el = $(id);
+    return el ? el.value.trim() : "";
+  };
+  const filters = {};
+  const standard = val("#filter-standard");
+  const clause = val("#filter-clause");
+  const range = val("#filter-chapter-range");
+  const from = val("#filter-publish-from");
+  const to = val("#filter-publish-to");
+  const currentOnly = $("#filter-current-only");
+  if (standard) filters.standard_filter = standard;
+  if (clause) filters.clause_no = clause;
+  if (range) filters.chapter_range = range;
+  if (from) filters.publish_from = from;
+  if (to) filters.publish_to = to;
+  filters.current_only = !!(currentOnly && currentOnly.checked);
+  return filters;
+}
+
+function bindSearchFilters() {
+  const toggle = $("#filter-toggle-btn");
+  const panel = $("#search-filters");
+  if (!toggle || !panel) return;
+  toggle.addEventListener("click", () => {
+    panel.hidden = !panel.hidden;
+    toggle.classList.toggle("active", !panel.hidden);
+  });
+  $("#filter-reset-btn").addEventListener("click", () => {
+    panel.querySelectorAll("input").forEach((el) => {
+      if (el.type === "checkbox") el.checked = false;
+      else el.value = "";
+    });
+    toast("检索条件已重置", "success");
+  });
 }
 
 async function loadConversationMessages(conversationId) {
@@ -1085,6 +1126,7 @@ bindSidebarDocs();
 bindDocTable();
 bindPreview();
 bindCards();
+bindSearchFilters();
   const logoutBtn = $("#logout-btn");
   if (logoutBtn) logoutBtn.addEventListener("click", logout);
   renderSessions();
