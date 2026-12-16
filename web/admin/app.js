@@ -850,6 +850,7 @@ async function syncDingtalkUsers() {
   try {
     const result = await apiFetch("/admin/integration/dingtalk/sync-users", { method: "POST" });
     toast(`同步完成：新建 ${result.created} · 更新 ${result.updated} · 共 ${result.total}`, "success");
+    await Promise.all([loadDepartments(), loadUsers()]);
   } catch (err) {
     toast("同步失败：" + err.message, "error");
   }
