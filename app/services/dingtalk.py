@@ -160,6 +160,12 @@ class DingTalkService:
                 if did not in seen_depts:
                     seen_depts.add(did)
                     queue.append(did)
+        # 全组织部门树（根=1）：拉人范围覆盖所有部门
+        for info in self._dept_list(token, 1):
+            did = int(info["id"])
+            if did not in seen_depts:
+                seen_depts.add(did)
+                queue.append(did)
         # 爬取：部门成员的 dept_id_list 继续扩展部门，直至收敛
         while queue:
             dept_id = queue.pop(0)
@@ -216,6 +222,8 @@ class DingTalkService:
                     break
                 known[info["id"]] = info
                 cur = int(info.get("parent_id") or 0)
+        for child in self._dept_list(token, 1):
+            known.setdefault(child["id"], child)
         seeds = list(known.keys()) + [int(d) for d in dict.fromkeys(dept_ids)]
         for did in dict.fromkeys(seeds):
             for child in self._dept_list(token, did):
