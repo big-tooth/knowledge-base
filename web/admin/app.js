@@ -518,15 +518,33 @@ function renderDeptList() {
   const empty = $("#dept-empty");
   if (!box) return;
   empty.hidden = DEPARTMENTS.length > 0;
-  const depth = (d) => {
-    let n = 0;
-    let cur = d;
-    while (cur && cur.parent_id) {
-      n += 1;
-      cur = DEPARTMENTS.find((x) => x.id === cur.parent_id);
+  // 树序：DFS 展开，子部门紧跟父部门
+  const byParent = new Map();
+  for (const d of DEPARTMENTS) {
+    const key = d.parent_id || 0;
+    if (!byParent.has(key)) byParent.set(key, []);
+    byParent.get(key).push(d);
+  }
+  for (const list of byParent.values()) {
+    list.sort((a, b) => (a.sort_order - b.sort_order) || (a.id - b.id));
+  }
+  const ordered = [];
+  const depthMap = new Map();
+  const walk = (parentKey, depth) => {
+    for (const d of byParent.get(parentKey) || []) {
+      ordered.push(d);
+      depthMap.set(d.id, depth);
+      walk(d.id, depth + 1);
     }
-    return n;
   };
+  walk(0, 0);
+  for (const d of DEPARTMENTS) {
+    if (!depthMap.has(d.id)) {
+      ordered.push(d);
+      depthMap.set(d.id, 0);
+    }
+  }
+  const depth = (d) => depthMap.get(d.id) || 0;
   const total = USERS.length;
   const noneCount = USERS.filter((u) => !u.department_id).length;
   const rows = [];
@@ -538,11 +556,13 @@ function renderDeptList() {
     '<div class="dept-item' + (SELECTED_DEPT === "none" ? " selected" : "") + '" data-dept-none="1">' +
       '<span class="dept-name">未分配部门</span><span class="dept-count">' + noneCount + '</span></div>'
   );
-  for (const d of DEPARTMENTS) {
+  for (const d of ordered) {
     const sel = SELECTED_DEPT === d.id ? " selected" : "";
+    const lvl = depth(d);
+    const placeholder = /^部门\d+$/.test(d.name || "");
     rows.push(
-      '<div class="dept-item' + sel + '" data-dept-id="' + d.id + '">' +
-        '<span class="dept-name">' + "　".repeat(depth(d)) + esc(d.name) + '</span>' +
+      '<div class="dept-item' + sel + '" data-dept-id="' + d.id + '" style="padding-left:' + (10 + lvl * 18) + 'px">' +
+        '<span class="dept-name">' + (lvl > 0 ? '<span class="tree-guide">└</span> ' : '') + esc(d.name) + (placeholder ? '<span class="dept-pending">待命名</span>' : '') + '</span>' +
         '<span class="dept-count">' + (d.user_count ?? 0) + '</span>' +
         '<span class="row-actions">' +
           '<button class="btn btn-outline btn-sm" data-dept-edit="' + d.id + '">编辑</button>' +
