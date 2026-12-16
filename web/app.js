@@ -654,6 +654,10 @@ function stdKey(s) {
 
 function openDocModal(doc) {
   if (!doc) return;
+  const STATUS_TEXT = {
+    uploaded: "已上传", parsing: "解析中", vectorizing: "向量化中", published: "已发布",
+    failed: "解析失败", needs_review: "待修正", current: "现行", historical: "历史版本", obsolete: "已作废",
+  };
   const domains = (APP_SETTINGS && APP_SETTINGS.domains) || [];
   const dom = domains.find((d) => d.key === (doc.doc_domain || "iso"));
   const reviewLabel =
@@ -663,8 +667,8 @@ function openDocModal(doc) {
     ["标准号", doc.standard_no],
     ["版本", doc.version],
     ["发布日期", doc.publish_date],
-    ["解析状态", (STATUS_LABEL[doc.status] || {}).label || doc.status],
-    ["版本状态", (STATUS_LABEL[doc.version_state] || {}).label || doc.version_state],
+    ["解析状态", STATUS_TEXT[doc.status] || doc.status],
+    ["版本状态", STATUS_TEXT[doc.version_state] || doc.version_state],
     ["审核状态", reviewLabel + (doc.review_note ? "（" + doc.review_note + "）" : "")],
     ["下次复核", doc.next_review_at || "—"],
     ["文档域", (dom && dom.name) || doc.doc_domain || "iso"],
@@ -680,7 +684,7 @@ function openDocModal(doc) {
     '<div class="meta-grid">' + rows.map((r) => '<div class="meta-cell"><div class="meta-label">' + esc(r[0]) + '</div><div class="meta-value">' + esc(String(r[1] ?? "—")) + '</div></div>').join("") + '</div>' +
     (family.length > 1 ?
       '<h4 style="margin:16px 0 8px;font-size:13px">版本族（' + family.length + '）</h4><div class="dept-list" style="max-height:180px">' +
-      family.map((d) => '<div class="dept-item"><span class="dept-name">' + esc((d.version || "") + " · " + (STATUS_LABEL[d.version_state] || {}).label) + '</span><button class="btn btn-outline btn-sm" data-family-preview="' + d.id + '">预览</button></div>').join("") +
+      family.map((d) => '<div class="dept-item"><span class="dept-name">' + esc((d.version || "") + " · " + (STATUS_TEXT[d.version_state] || d.version_state || "")) + '</span><button class="btn btn-outline btn-sm" data-family-preview="' + d.id + '">预览</button></div>').join("") +
       '</div>' : "");
   $("#doc-modal-preview").dataset.previewDoc = doc.id;
   $("#doc-modal").hidden = false;
