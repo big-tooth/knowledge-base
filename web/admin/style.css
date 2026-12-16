@@ -352,6 +352,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tree-caret {
+  width: 14px;
+  flex: 0 0 14px;
+  text-align: center;
+  cursor: pointer;
+  color: var(--color-text-muted, #a89c8d);
+  font-size: 11px;
+  user-select: none;
+}
+.tree-caret-leaf {
+  visibility: hidden;
+}
 .tree-guide {
   color: var(--color-text-muted, #a89c8d);
   font-size: 12px;

@@ -512,6 +512,7 @@ async function loadDepartments() {
 }
 
 let SELECTED_DEPT = null;
+let DEPT_COLLAPSED = null; // null=首次渲染时初始化（默认折叠深度≥1）
 
 function renderDeptList() {
   const box = $("#dept-list");
@@ -545,6 +546,21 @@ function renderDeptList() {
     }
   }
   const depth = (d) => depthMap.get(d.id) || 0;
+  const hasChildren = (id) => byParent.has(id);
+  if (DEPT_COLLAPSED === null) {
+    DEPT_COLLAPSED = new Set();
+    for (const d of ordered) {
+      if (hasChildren(d.id) && (depthMap.get(d.id) || 0) >= 1) DEPT_COLLAPSED.add(d.id);
+    }
+  }
+  const visible = ordered.filter((d) => {
+    let cur = d;
+    while (cur && cur.parent_id) {
+      if (DEPT_COLLAPSED.has(cur.parent_id)) return false;
+      cur = DEPARTMENTS.find((x) => x.id === cur.parent_id);
+    }
+    return true;
+  });
   const total = USERS.length;
   const noneCount = USERS.filter((u) => !u.department_id).length;
   const rows = [];
@@ -556,13 +572,17 @@ function renderDeptList() {
     '<div class="dept-item' + (SELECTED_DEPT === "none" ? " selected" : "") + '" data-dept-none="1">' +
       '<span class="dept-name">未分配部门</span><span class="dept-count">' + noneCount + '</span></div>'
   );
-  for (const d of ordered) {
+  for (const d of visible) {
     const sel = SELECTED_DEPT === d.id ? " selected" : "";
     const lvl = depth(d);
     const placeholder = /^部门\d+$/.test(d.name || "");
+    const caret = hasChildren(d.id)
+      ? '<span class="tree-caret" data-dept-toggle="' + d.id + '" title="折叠/展开">' + (DEPT_COLLAPSED.has(d.id) ? "▸" : "▾") + '</span>'
+      : '<span class="tree-caret tree-caret-leaf"></span>';
     rows.push(
       '<div class="dept-item' + sel + '" data-dept-id="' + d.id + '" style="padding-left:' + (10 + lvl * 18) + 'px">' +
-        '<span class="dept-name">' + (lvl > 0 ? '<span class="tree-guide">└</span> ' : '') + esc(d.name) + (placeholder ? '<span class="dept-pending">待命名</span>' : '') + '</span>' +
+        caret +
+        '<span class="dept-name">' + esc(d.name) + (placeholder ? '<span class="dept-pending">待命名</span>' : '') + '</span>' +
         '<span class="dept-count">' + (d.user_count ?? 0) + '</span>' +
         '<span class="row-actions">' +
           '<button class="btn btn-outline btn-sm" data-dept-edit="' + d.id + '">编辑</button>' +
@@ -716,6 +736,14 @@ function bindUserManagement() {
     if (toggle) toggleUserActive(Number(toggle.dataset.userToggle));
   });
   $("#dept-list").addEventListener("click", (e) => {
+    const toggle = e.target.closest("[data-dept-toggle]");
+    if (toggle) {
+      const id = Number(toggle.dataset.deptToggle);
+      if (DEPT_COLLAPSED.has(id)) DEPT_COLLAPSED.delete(id);
+      else DEPT_COLLAPSED.add(id);
+      renderDeptList();
+      return;
+    }
     const edit = e.target.closest("[data-dept-edit]");
     if (edit) { openDeptModal(DEPARTMENTS.find((d) => d.id === Number(edit.dataset.deptEdit))); return; }
     const del = e.target.closest("[data-dept-del]");
