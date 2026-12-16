@@ -180,6 +180,30 @@ class DingTalkService:
                         queue.append(did)
         return list(users.values())
 
+    def get_depts_info(self, dept_ids: list[int]) -> list[dict]:
+        """部门信息（尽力模式）：新版 /v1.0/departments 优先，失败退化为仅 id"""
+        infos: list[dict] = []
+        try:
+            new_token = self.get_new_token()
+        except Exception:
+            new_token = ""
+        for did in dict.fromkeys(dept_ids):
+            name = None
+            parent_id = None
+            if new_token:
+                try:
+                    resp = self._client.get(
+                        f"https://api.dingtalk.com/v1.0/departments/{did}",
+                        headers={"x-acs-dingtalk-access-token": new_token},
+                    )
+                    data = self._safe_json(resp)
+                    name = data.get("name")
+                    parent_id = data.get("parentDeptId")
+                except Exception:
+                    pass
+            infos.append({"id": int(did), "name": name, "parent_id": parent_id})
+        return infos
+
     def send_work_notice(self, userids: list[str], title: str, text: str, markdown_url: str | None = None) -> dict:
         """工作通知推送（企业内部应用消息）"""
         if not self.agent_id:
@@ -249,6 +273,39 @@ class DingTalkService:
                 "latency_ms": int((time.perf_counter() - start) * 1000),
                 "detail": {"error": str(exc)[:400]},
             }
+
+
+def sync_depts_to_local(db, dept_infos: list[dict]) -> dict:
+    """部门同步：按 code=钉钉部门 id 建立/更新本地部门（名称可后台改，接口可用时自动刷新）"""
+    from app.models import Department
+
+    created = updated = 0
+    code_map: dict[str, int] = {}
+    for info in dept_infos:
+        did = str(info.get("id"))
+        if not did or did == "None":
+            continue
+        dept = db.query(Department).filter(Department.code == did).first()
+        name = (info.get("name") or "").strip() or None
+        if dept is None:
+            dept = Department(name=name or f"部门{did}", code=did)
+            db.add(dept)
+            created += 1
+        else:
+            if name:
+                dept.name = name
+            updated += 1
+        db.flush()
+        code_map[did] = dept.id
+    for info in dept_infos:
+        did = str(info.get("id"))
+        parent = info.get("parent_id")
+        if did in code_map and parent and str(parent) in code_map:
+            row = db.query(Department).filter(Department.id == code_map[did]).first()
+            if row and row.id != code_map[str(parent)]:
+                row.parent_id = code_map[str(parent)]
+    db.commit()
+    return {"created": created, "updated": updated, "total": len(code_map)}
 
 
 def _match_dept(dept_ids, dept_code_map: dict) -> int | None:

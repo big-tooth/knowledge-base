@@ -405,7 +405,7 @@ def sync_dingtalk_users(
     """钉钉通讯录同步：按工号（userid）建立/更新本地账号"""
     from app.services.audit import record as audit_record
     from app.services.config_store import ConfigStore
-    from app.services.dingtalk import DingTalkService, sync_users_to_local
+    from app.services.dingtalk import DingTalkService, sync_depts_to_local, sync_users_to_local
 
     settings = ConfigStore(db).get_settings()
     service = DingTalkService(settings=settings)
@@ -416,7 +416,13 @@ def sync_dingtalk_users(
         users = service.get_users(seed_userids=seeds)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"钉钉通讯录拉取失败: {exc}") from exc
+    dept_ids: list[int] = []
+    for u in users:
+        for d in u.get("dept_ids") or []:
+            dept_ids.append(int(d))
+    dept_result = sync_depts_to_local(db, service.get_depts_info(dept_ids))
     result = sync_users_to_local(db, users)
+    result["depts"] = dept_result
     audit_record(db, admin.username, "permission_change", "dingtalk", None, {"sync": result})
     return result
 

@@ -96,6 +96,26 @@ def test_unconfigured_and_errors():
         pass
 
 
+def test_sync_depts_to_local():
+    from app.models import Department
+    from app.services.dingtalk import sync_depts_to_local
+
+    db = MagicMock()
+    existing = None
+
+    def fake_query(*args, **kwargs):
+        q = MagicMock()
+        return q
+
+    db.query(Department).filter().first.return_value = None
+    result = sync_depts_to_local(db, [
+        {"id": 5, "name": "质量部", "parent_id": None},
+        {"id": 6, "name": None, "parent_id": 5},
+    ])
+    assert result["created"] == 2
+    db.commit.assert_called()
+
+
 def test_sync_users_to_local():
     db = MagicMock()
     existing = SimpleNamespace(display_name="旧名", position=None)

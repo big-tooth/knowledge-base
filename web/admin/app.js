@@ -851,7 +851,8 @@ async function syncDingtalkUsers() {
   if (!confirm("从钉钉通讯录同步人员？将按工号建立/更新本地账号。")) return;
   try {
     const result = await apiFetch("/admin/integration/dingtalk/sync-users", { method: "POST" });
-    toast(`同步完成：新建 ${result.created} · 更新 ${result.updated} · 共 ${result.total}`, "success");
+    const dp = result.depts || {};
+    toast(`同步完成：部门 新建 ${dp.created ?? 0}/更新 ${dp.updated ?? 0} · 人员 新建 ${result.created}/更新 ${result.updated}/共 ${result.total}`, "success");
     await Promise.all([loadDepartments(), loadUsers()]);
   } catch (err) {
     toast("同步失败：" + err.message, "error");
