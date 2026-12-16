@@ -783,6 +783,7 @@ async function loadIntegration() {
     $("#dt-app-secret").value = "";
     $("#dt-app-secret").placeholder = dt.app_secret ? "已配置（留空保持不变）" : "输入新值以修改";
     $("#dt-agent-id").value = dt.agent_id || "";
+    $("#dt-seed-userids").value = dt.seed_userids || "";
     $("#oa-enabled").value = String(oa.enabled ?? false);
     $("#oa-api-base").value = oa.api_base || "";
     $("#oa-app-id").value = oa.app_id || "";
@@ -801,6 +802,7 @@ async function saveIntegration(group) {
         app_key: $("#dt-app-key").value.trim(),
         app_secret: $("#dt-app-secret").value,
         agent_id: $("#dt-agent-id").value.trim(),
+        seed_userids: $("#dt-seed-userids").value.trim(),
       }
     : {
         enabled: $("#oa-enabled").value.trim(),

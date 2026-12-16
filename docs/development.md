@@ -203,7 +203,7 @@ pytest -k clause       # 按名称过滤
 | test_security.py | 4 | 敏感词：词库解析、脱敏、拦截、提示与放行 |
 | test_domains.py | 3 | 多域分类：内置三域、自定义覆盖、非法回落 |
 | test_compare.py | 1 | 条款对比：新增/删除/修改/未变分类 |
-| test_dingtalk.py | 5 | 钉钉：token 缓存、通讯录分页、工作通知/免登、未配置报错、人员同步 |
+| test_dingtalk.py | 5 | 钉钉：token 缓存、种子爬取通讯录、工作通知/免登、未配置报错、人员同步 |
 | test_org_management.py | 8 | 组织管理与运营：部门/用户/改密/会话历史/看板/bad case 校验 |
 
 ### 5.3 测试原则

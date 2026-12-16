@@ -85,6 +85,7 @@ class Settings(BaseSettings):
     dingtalk_app_key: str = ""
     dingtalk_app_secret: str = ""
     dingtalk_agent_id: str = ""
+    dingtalk_seed_userids: str = ""  # 通讯录同步种子 userid（逗号分隔），反查部门后爬取
 
     # 多域分类（JSON：域定义与默认操作权限、二级分类）
     doc_domains: str = ""

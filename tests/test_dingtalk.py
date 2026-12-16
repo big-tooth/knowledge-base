@@ -28,20 +28,31 @@ def test_get_token_cached():
     assert len(calls) == 1  # 第二次走缓存
 
 
-def test_get_users_paginated():
-    pages = [
-        {"errcode": 0, "result": {"has_more": True, "next_cursor": 10, "list": [{"userid": "u1", "name": "甲", "position": "工程师"}]}},
-        {"errcode": 0, "result": {"has_more": False, "list": [{"userid": "u2", "name": "乙"}]}},
-    ]
+def test_get_users_seed_crawl():
+    import json as _json
 
     def handler(request):
         if request.url.path.endswith("gettoken"):
             return httpx.Response(200, json={"errcode": 0, "access_token": "t"})
-        return httpx.Response(200, json=pages.pop(0))
+        if "accessToken" in request.url.path:
+            return httpx.Response(200, json={"accessToken": "nt"})
+        if "children" in request.url.path:
+            return httpx.Response(200, json={"result": {"children": [], "nextToken": ""}})
+        body = _json.loads(request.content.decode("utf-8")) if request.content else {}
+        if body.get("userid"):
+            return httpx.Response(200, json={"errcode": 0, "result": {"name": "种子", "dept_id_list": [5]}})
+        if body.get("dept_id") == 5:
+            return httpx.Response(200, json={"errcode": 0, "result": {"has_more": False, "list": [
+                {"userid": "u1", "name": "甲", "dept_id_list": [5, 6]},
+                {"userid": "u2", "name": "乙", "dept_id_list": [5]},
+            ]}})
+        return httpx.Response(200, json={"errcode": 0, "result": {"has_more": False, "list": [
+            {"userid": "u3", "name": "丙", "dept_id_list": [6]},
+        ]}})
 
     svc = DingTalkService(settings=_settings(), transport=httpx.MockTransport(handler))
-    users = svc.get_users()
-    assert [u["userid"] for u in users] == ["u1", "u2"]
+    users = svc.get_users(seed_userids=["999"])
+    assert sorted(u["userid"] for u in users) == ["u1", "u2", "u3"]
 
 
 def test_send_notice_and_code_exchange():

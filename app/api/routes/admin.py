@@ -324,6 +324,7 @@ INTEGRATION_FIELDS = {
         ("dingtalk_app_key", "app_key", ""),
         ("dingtalk_app_secret", "app_secret", ""),
         ("dingtalk_agent_id", "agent_id", ""),
+        ("dingtalk_seed_userids", "seed_userids", ""),
     ],
     "oa": [
         ("oa_enabled", "enabled", False),
@@ -410,8 +411,9 @@ def sync_dingtalk_users(
     service = DingTalkService(settings=settings)
     if not service.enabled:
         raise HTTPException(status_code=400, detail="钉钉集成未启用")
+    seeds = [s.strip() for s in str(settings.dingtalk_seed_userids or "").split(",") if s.strip()]
     try:
-        users = service.get_users()
+        users = service.get_users(seed_userids=seeds)
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"钉钉通讯录拉取失败: {exc}") from exc
     result = sync_users_to_local(db, users)

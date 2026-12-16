@@ -22,6 +22,8 @@ class DingTalkService:
         self._client = httpx.Client(timeout=15, transport=transport)
         self._token: str | None = None
         self._token_expire: float = 0
+        self._new_token: str | None = None
+        self._new_token_expire: float = 0
 
     @property
     def configured(self) -> bool:
@@ -51,32 +53,132 @@ class DingTalkService:
         except Exception:
             return {}
 
-    def get_users(self) -> list[dict]:
-        """通讯录拉取：部门 1（根）全量用户，返回 [{userid, name, position, dept_ids}]"""
-        token = self.get_access_token()
-        users: list[dict] = []
+    def get_new_token(self, force: bool = False) -> str:
+        """新版开放平台 token（api.dingtalk.com，部门接口用）"""
+        if not self.configured:
+            raise DingTalkError("未配置 AppKey/AppSecret")
+        if not force and self._new_token and time.time() < self._new_token_expire:
+            return self._new_token
+        resp = self._client.post(
+            "https://api.dingtalk.com/v1.0/oauth2/accessToken",
+            json={"appKey": self.app_key, "appSecret": self.app_secret},
+        )
+        data = self._safe_json(resp)
+        if not data.get("accessToken"):
+            raise DingTalkError(f"获取新 token 失败: {data}")
+        self._new_token = data["accessToken"]
+        self._new_token_expire = time.time() + 600
+        return self._new_token
+
+    def get_dept_ids(self) -> list[int]:
+        """部门树遍历（新版 /v1.0/departments 接口；旧版 dept 接口已下线）"""
+        try:
+            token = self.get_new_token()
+        except Exception as exc:
+            logger.warning("部门树拉取失败（仅同步根部门人员）: %s", exc)
+            return []
+        ids: list[int] = []
+        queue = [1]
+        seen = {1}
+        while queue:
+            parent = queue.pop(0)
+            next_token = ""
+            for _ in range(20):
+                params = {"maxResults": 100}
+                if next_token:
+                    params["nextToken"] = next_token
+                resp = self._client.get(
+                    f"https://api.dingtalk.com/v1.0/departments/{parent}/children",
+                    headers={"x-acs-dingtalk-access-token": token},
+                    params=params,
+                )
+                data = self._safe_json(resp)
+                result = data.get("result") or {}
+                for child in result.get("children") or []:
+                    cid = child.get("deptId")
+                    if cid and int(cid) not in seen:
+                        seen.add(int(cid))
+                        ids.append(int(cid))
+                        queue.append(int(cid))
+                next_token = result.get("nextToken") or ""
+                if not next_token:
+                    break
+        return ids
+
+    def _get_user(self, token: str, userid: str) -> dict:
+        resp = self._client.post(
+            f"{OAPI}/topapi/v2/user/get",
+            params={"access_token": token},
+            json={"userid": userid},
+        )
+        data = self._safe_json(resp)
+        if data.get("errcode") not in (0, None):
+            raise DingTalkError(f"查询用户失败: {data}")
+        return data.get("result") or {}
+
+    def _list_dept_users(self, token: str, dept_id) -> list[dict]:
+        items: list[dict] = []
         cursor = 0
         for _ in range(50):
             resp = self._client.post(
                 f"{OAPI}/topapi/v2/user/list",
                 params={"access_token": token},
-                json={"dept_id": 1, "cursor": cursor, "size": 100},
+                json={"dept_id": dept_id, "cursor": cursor, "size": 100},
             )
             data = self._safe_json(resp)
             if data.get("errcode") not in (0, None):
-                raise DingTalkError(f"拉取通讯录失败: {data}")
+                break
             result = data.get("result") or {}
-            for item in result.get("list") or []:
-                users.append({
-                    "userid": item.get("userid"),
-                    "name": item.get("name"),
-                    "position": item.get("position"),
-                    "dept_ids": item.get("dept_id_list") or [],
-                })
+            items.extend(result.get("list") or [])
             if not result.get("has_more"):
                 break
             cursor = result.get("next_cursor") or 0
-        return users
+        return items
+
+    def get_users(self, seed_userids: list[str] | None = None) -> list[dict]:
+        """通讯录拉取：遍历部门树全量用户，返回 [{userid, name, position, dept_ids}]"""
+        token = self.get_access_token()
+        users: dict[str, dict] = {}
+        queue: list[int] = []
+        seen_depts: set[int] = set()
+        # 部门树（网关可用时）+ 种子用户反查部门，双路汇聚起始部门
+        for did in self.get_dept_ids():
+            if did not in seen_depts:
+                seen_depts.add(did)
+                queue.append(did)
+        for uid in (seed_userids or []):
+            uid = str(uid).strip()
+            if not uid:
+                continue
+            try:
+                info = self._get_user(token, uid)
+            except Exception as exc:
+                logger.warning("种子用户 %s 反查失败: %s", uid, exc)
+                continue
+            for did in info.get("dept_id_list") or []:
+                did = int(did)
+                if did not in seen_depts:
+                    seen_depts.add(did)
+                    queue.append(did)
+        # 爬取：部门成员的 dept_id_list 继续扩展部门，直至收敛
+        while queue:
+            dept_id = queue.pop(0)
+            for item in self._list_dept_users(token, dept_id):
+                uid = item.get("userid")
+                if not uid:
+                    continue
+                users[uid] = {
+                    "userid": uid,
+                    "name": item.get("name"),
+                    "position": item.get("position"),
+                    "dept_ids": item.get("dept_id_list") or [],
+                }
+                for did in item.get("dept_id_list") or []:
+                    did = int(did)
+                    if did not in seen_depts:
+                        seen_depts.add(did)
+                        queue.append(did)
+        return list(users.values())
 
     def send_work_notice(self, userids: list[str], title: str, text: str, markdown_url: str | None = None) -> dict:
         """工作通知推送（企业内部应用消息）"""
@@ -149,11 +251,22 @@ class DingTalkService:
             }
 
 
+def _match_dept(dept_ids, dept_code_map: dict) -> int | None:
+    """钉钉部门 id 与本地部门 code 匹配（后台部门编码填钉钉部门 id 即自动挂接）"""
+    for did in dept_ids or []:
+        if str(did) in dept_code_map:
+            return dept_code_map[str(did)]
+    return None
+
+
 def sync_users_to_local(db, dingtalk_users: list[dict]) -> dict:
     """按工号（=钉钉 userid）同步人员到本地账号；已存在则更新组织字段"""
-    from app.models import User
+    from app.models import Department, User
 
     created = updated = 0
+    dept_code_map = {
+        str(d.code): d.id for d in db.query(Department).all() if d.code
+    }
     for item in dingtalk_users:
         userid = (item.get("userid") or "").strip()
         if not userid:
@@ -166,12 +279,16 @@ def sync_users_to_local(db, dingtalk_users: list[dict]) -> dict:
                 display_name=item.get("name"),
                 employee_no=userid,
                 position=item.get("position"),
+                department_id=_match_dept(item.get("dept_ids"), dept_code_map),
             )
             db.add(user)
             created += 1
         else:
             user.display_name = item.get("name") or user.display_name
             user.position = item.get("position") or user.position
+            matched = _match_dept(item.get("dept_ids"), dept_code_map)
+            if matched:
+                user.department_id = matched
             updated += 1
     db.commit()
     return {"created": created, "updated": updated, "total": len(dingtalk_users)}
