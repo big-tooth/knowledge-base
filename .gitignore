@@ -26,6 +26,11 @@ uploads/
 data-gym-cache/
 pytest-of-*/
 
+# 环境配置（模板除外，严禁入库）
+.env.*
+!.env.example
+!.env.native.example
+
 # 编辑器与系统杂项
 *.swp
 .DS_Store
