@@ -180,29 +180,47 @@ class DingTalkService:
                         queue.append(did)
         return list(users.values())
 
+    def _dept_get(self, token: str, dept_id) -> dict | None:
+        resp = self._client.get(
+            f"{OAPI}/department/get", params={"access_token": token, "id": dept_id}
+        )
+        data = self._safe_json(resp)
+        if data.get("errcode") not in (0, None) or not data.get("id"):
+            return None
+        return {"id": int(data["id"]), "name": data.get("name"), "parent_id": data.get("parentid")}
+
+    def _dept_list(self, token: str, dept_id) -> list[dict]:
+        resp = self._client.get(
+            f"{OAPI}/department/list", params={"access_token": token, "id": dept_id}
+        )
+        data = self._safe_json(resp)
+        if data.get("errcode") not in (0, None):
+            return []
+        return [
+            {"id": int(d["id"]), "name": d.get("name"), "parent_id": d.get("parentid")}
+            for d in data.get("department") or []
+            if d.get("id")
+        ]
+
     def get_depts_info(self, dept_ids: list[int]) -> list[dict]:
-        """部门信息（尽力模式）：新版 /v1.0/departments 优先，失败退化为仅 id"""
-        infos: list[dict] = []
-        try:
-            new_token = self.get_new_token()
-        except Exception:
-            new_token = ""
+        """部门信息：经典 /department/get|list（含祖先链与子孙树，带真名与层级）"""
+        token = self.get_access_token()
+        known: dict[int, dict] = {}
         for did in dict.fromkeys(dept_ids):
-            name = None
-            parent_id = None
-            if new_token:
-                try:
-                    resp = self._client.get(
-                        f"https://api.dingtalk.com/v1.0/departments/{did}",
-                        headers={"x-acs-dingtalk-access-token": new_token},
-                    )
-                    data = self._safe_json(resp)
-                    name = data.get("name")
-                    parent_id = data.get("parentDeptId")
-                except Exception:
-                    pass
-            infos.append({"id": int(did), "name": name, "parent_id": parent_id})
-        return infos
+            cur = int(did)
+            for _ in range(12):
+                if not cur or cur == 1 or cur in known:
+                    break
+                info = self._dept_get(token, cur)
+                if not info:
+                    break
+                known[info["id"]] = info
+                cur = int(info.get("parent_id") or 0)
+        seeds = list(known.keys()) + [int(d) for d in dict.fromkeys(dept_ids)]
+        for did in dict.fromkeys(seeds):
+            for child in self._dept_list(token, did):
+                known.setdefault(child["id"], child)
+        return list(known.values())
 
     def send_work_notice(self, userids: list[str], title: str, text: str, markdown_url: str | None = None) -> dict:
         """工作通知推送（企业内部应用消息）"""

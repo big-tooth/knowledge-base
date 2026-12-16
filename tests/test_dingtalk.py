@@ -36,8 +36,11 @@ def test_get_users_seed_crawl():
             return httpx.Response(200, json={"errcode": 0, "access_token": "t"})
         if "accessToken" in request.url.path:
             return httpx.Response(200, json={"accessToken": "nt"})
-        if "children" in request.url.path:
-            return httpx.Response(200, json={"result": {"children": [], "nextToken": ""}})
+        if request.url.path.endswith("/department/get"):
+            pid = {5: 0, 6: 5}.get(int(str(request.url.params.get("id"))), 0)
+            return httpx.Response(200, json={"errcode": 0, "id": int(str(request.url.params.get("id"))), "name": "部门" + str(request.url.params.get("id")), "parentid": pid})
+        if request.url.path.endswith("/department/list"):
+            return httpx.Response(200, json={"errcode": 0, "department": [{"id": 6, "name": "质量部", "parentid": 5}]})
         body = _json.loads(request.content.decode("utf-8")) if request.content else {}
         if body.get("userid"):
             return httpx.Response(200, json={"errcode": 0, "result": {"name": "种子", "dept_id_list": [5]}})
