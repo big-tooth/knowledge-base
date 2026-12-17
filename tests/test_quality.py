@@ -52,6 +52,31 @@ def test_classification_topic_tags():
     assert "噪声与振动" in result["topic_tags"]
 
 
+def test_searchable_excludes_obsolete_versions():
+    from unittest.mock import patch
+
+    from app.models import Document
+    from app.services.quality import searchable_document_ids
+
+    db = MagicMock()
+    rows = [
+        SimpleNamespace(id=1, review_state=None, version_state="current"),
+        SimpleNamespace(id=2, review_state=None, version_state="obsolete"),
+        SimpleNamespace(id=3, review_state=None, version_state="historical"),
+    ]
+    db.query(Document.id).all.return_value = [SimpleNamespace(id=i) for i in (1, 2, 3)]
+    db.query(Document.id, Document.review_state).all.return_value = rows
+    db.query(Document.id, Document.version_state).all.return_value = rows
+    db.query().distinct.return_value.all.return_value = []
+    with patch("app.services.permissions.visible_document_ids", return_value=None), patch(
+        "app.services.config_store.ConfigStore.get_settings",
+        return_value=SimpleNamespace(retrieval_exclude_versions="obsolete"),
+    ):
+        ids = searchable_document_ids(db, MagicMock())
+    assert 2 not in ids
+    assert 1 in ids and 3 in ids
+
+
 def test_quality_failed_ids_takes_latest_report():
     db = MagicMock()
     db.query().distinct().all.return_value = [(1,), (2,)]

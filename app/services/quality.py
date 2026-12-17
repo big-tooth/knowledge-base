@@ -255,7 +255,7 @@ def quality_failed_ids(db: Session) -> set[int]:
 
 
 def searchable_document_ids(db: Session, user) -> list[int]:
-    """用户可检索的文档 ID：权限可见 + query 操作开启 且 最新质检未被排除"""
+    """用户可检索的文档 ID：权限可见 + query 操作开启，且未被质检/审核/版本策略排除"""
     from app.services.permissions import visible_document_ids
 
     allowed = visible_document_ids(db, user, op="query")
@@ -267,4 +267,16 @@ def searchable_document_ids(db: Session, user) -> list[int]:
         for row in db.query(Document.id, Document.review_state).all()
         if row.review_state in ("pending", "rejected")
     }
+    # 版本策略：作废/历史版本默认不作为问答依据（后台 retrieval_exclude_versions 可配）
+    try:
+        from app.services.config_store import ConfigStore
+
+        raw = getattr(ConfigStore(db).get_settings(), "retrieval_exclude_versions", "obsolete")
+        exclude = {v.strip() for v in str(raw or "").split(",") if v.strip()}
+    except Exception:
+        exclude = {"obsolete"}
+    if exclude:
+        for row in db.query(Document.id, Document.version_state).all():
+            if (row.version_state or "current") in exclude:
+                blocked.add(row.id)
     return [i for i in allowed if i not in failed and i not in blocked]

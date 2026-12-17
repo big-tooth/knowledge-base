@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     retrieval_top_k: int = 10
     rerank_top_k: int = 5
     vector_weight: float = 0.7    # 兜底排序：向量相似度权重
+    retrieval_exclude_versions: str = "obsolete"  # 问答检索排除的版本状态（逗号分隔；obsolete/historical）
     keyword_weight: float = 0.3   # 兜底排序：关键词重叠权重
 
     # 认证

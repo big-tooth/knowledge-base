@@ -22,6 +22,7 @@ DEFAULT_CONFIGS: list[dict] = [
     {"key": "retrieval_top_k", "value": "10", "category": "retrieval", "description": "召回数量"},
     {"key": "rerank_top_k", "value": "20", "category": "retrieval", "description": "精排候选池大小（≥ 召回数时扩大精排范围）"},
     {"key": "vector_weight", "value": "0.7", "category": "retrieval", "description": "兜底排序向量权重（无 Rerank 时生效）"},
+    {"key": "retrieval_exclude_versions", "value": "obsolete", "category": "retrieval", "description": "问答检索排除的版本状态（obsolete/historical，逗号分隔；空=不排除）"},
     {"key": "keyword_weight", "value": "0.3", "category": "retrieval", "description": "兜底排序关键词权重（无 Rerank 时生效）"},
     {"key": "mineru_api_base", "value": "", "category": "mineru", "description": "MinerU API 地址（SaaS 或自部署 api-server），留空回退本地 SDK"},
     {"key": "mineru_api_key", "value": "", "category": "mineru", "description": "MinerU API Key", "is_secret": True},
